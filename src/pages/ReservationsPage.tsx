@@ -5,15 +5,14 @@ import { useEnrichedReservations } from '../hooks/useEnrichedReservations'
 import Icon from '../components/Icon'
 import BackButton from '../components/BackButton'
 import { useLanguage } from '../contexts/LanguageContext'
-import { formatPersianNumber } from '../utils/persianNumbers'
-import { formatEventDate } from '../utils/solarHijriCalendar'
+import { formatNumber, formatDate } from '../utils/persianNumbers'
 import { apiClient } from '../services/apiClient'
 import { apiService } from '../services/api'
 import { getCorrectEventStatus } from '../utils/eventStatusUpdater'
 
 export default function ReservationsPage() {
   const { state, dispatch } = useStore()
-  const { t, isRTL } = useLanguage()
+  const { t, isRTL, language } = useLanguage()
   const [searchParams, setSearchParams] = useSearchParams()
   const userReservations = useUserReservations()
   const cartItems = useCart()
@@ -156,7 +155,7 @@ export default function ReservationsPage() {
             <div className={`w-8 h-8 sm:w-12 sm:h-12 rounded-full bg-${getStatusColor(status)}-500/20 mx-auto mb-2 sm:mb-3 flex items-center justify-center`}>
               <Icon name={icon} className={`w-4 h-4 sm:w-6 sm:h-6 text-${getStatusColor(status)}-400`} />
             </div>
-            <h3 className="font-semibold text-sm sm:text-base">{formatPersianNumber(stats[status as keyof typeof stats])}</h3>
+            <h3 className="font-semibold text-sm sm:text-base">{formatNumber(stats[status as keyof typeof stats], language)}</h3>
             <p className="text-xs sm:text-sm text-slate-400">{label}</p>
           </button>
         ))}
@@ -251,7 +250,7 @@ export default function ReservationsPage() {
                       <div className="flex items-center justify-between py-1.5 border-b border-slate-700/50 last:border-0">
                         <span className="text-xs text-slate-400">{t('common.people')}</span>
                         <span className="text-sm font-bold text-slate-200">
-                          {formatPersianNumber(reservation.number_of_people)}
+                          {formatNumber(reservation.number_of_people, language)}
                         </span>
                       </div>
                       
@@ -259,7 +258,7 @@ export default function ReservationsPage() {
                       <div className="flex items-center justify-between py-1.5 border-b border-slate-700/50 last:border-0">
                         <span className="text-xs text-slate-400">{t('pages.reservation.totalAmount')}</span>
                         <span className="text-sm font-bold text-green-400">
-                          ${formatPersianNumber((reservation.event?.price || 0) * (reservation.number_of_people || 0))}
+                          ${formatNumber((reservation.event?.price || 0) * (reservation.number_of_people || 0), language)}
                         </span>
                       </div>
                       
@@ -267,7 +266,11 @@ export default function ReservationsPage() {
                       <div className="flex items-center justify-between py-1.5">
                         <span className="text-xs text-slate-400">{t('common.date')}</span>
                         <span className="text-sm font-bold text-slate-200 text-right">
-                          {formatEventDate(reservation.reservation_date)}
+                          {formatDate(reservation.reservation_date, language, {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric'
+                          })}
                         </span>
                       </div>
                     </div>
@@ -376,19 +379,23 @@ export default function ReservationsPage() {
                         <div className="flex flex-col">
                           <span className="text-xs text-slate-400 mb-1">{t('common.people')}</span>
                           <span className="text-lg lg:text-xl font-bold text-slate-200">
-                            {formatPersianNumber(reservation.number_of_people)}
+                            {formatNumber(reservation.number_of_people, language)}
                           </span>
                         </div>
                         <div className="flex flex-col">
                           <span className="text-xs text-slate-400 mb-1">{t('pages.reservation.totalAmount')}</span>
                           <span className="text-lg lg:text-xl font-bold text-green-400">
-                            ${formatPersianNumber((reservation.event?.price || 0) * (reservation.number_of_people || 0))}
+                            ${formatNumber((reservation.event?.price || 0) * (reservation.number_of_people || 0), language)}
                           </span>
                         </div>
                         <div className="flex flex-col">
                           <span className="text-xs text-slate-400 mb-1">{t('common.date')}</span>
                           <span className="text-lg lg:text-xl font-bold text-slate-200">
-                            {formatEventDate(reservation.reservation_date)}
+                            {formatDate(reservation.reservation_date, language, {
+                              year: 'numeric',
+                              month: 'short',
+                              day: 'numeric'
+                            })}
                           </span>
                         </div>
                       </div>
