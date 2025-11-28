@@ -112,6 +112,19 @@ export default function CommentForm({ eventId, socialHubId, onClose }: CommentFo
       // Add to local state
       dispatch({ type: 'add_comment', comment: newComment })
 
+      // If this is a venue comment, refresh venue data to get updated comments from API
+      if (socialHubId) {
+        try {
+          const batchResponse = await apiService.socialHubs.getWithRelated(socialHubId)
+          dispatch({ type: 'set_events', events: batchResponse.events })
+          dispatch({ type: 'set_comments', comments: batchResponse.comments })
+          dispatch({ type: 'set_ratings', ratings: batchResponse.ratings })
+        } catch (error) {
+          console.error('Failed to refresh venue data after comment:', error)
+          // Don't fail the comment submission if refresh fails
+        }
+      }
+
       // Reset form
       setComment('')
       
