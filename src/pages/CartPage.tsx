@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import { useStore, useCart, useCartTotal } from '../state/apiStore'
 import Icon from '../components/Icon'
 import { useLanguage } from '../contexts/LanguageContext'
-import { formatPersianCurrency, formatPersianNumber, toPersianNumbers, formatPersianCountdown, formatCurrency } from '../utils/persianNumbers'
+import { formatPersianCurrency, formatPersianNumber, toPersianNumbers, formatCountdown, formatCurrency } from '../utils/persianNumbers'
 import { apiClient } from '../services/apiClient'
 
 export default function CartPage() {
@@ -82,7 +82,7 @@ export default function CartPage() {
     const totalSeconds = Math.floor(milliseconds / 1000)
     const minutes = Math.floor(totalSeconds / 60)
     const seconds = totalSeconds % 60
-    return formatPersianCountdown(0, minutes, seconds)
+    return formatCountdown(0, minutes, seconds, language)
   }
   
 

@@ -2,6 +2,9 @@ import React, { useState, useEffect } from 'react'
 import DatePicker from 'react-multi-date-picker'
 import persian from 'react-date-object/calendars/persian'
 import persian_fa from 'react-date-object/locales/persian_fa'
+import gregorian from 'react-date-object/calendars/gregorian'
+import gregorian_en from 'react-date-object/locales/gregorian_en'
+import { useLanguage } from '../contexts/LanguageContext'
 import { 
   formatSolarHijriInputDate, 
   parseSolarHijriDate, 
@@ -33,6 +36,7 @@ export default function SolarHijriDatePicker({
   disabled = false,
   allowPastDates = false
 }: SolarHijriDatePickerProps) {
+  const { language } = useLanguage()
   const [selectedDate, setSelectedDate] = useState<Date | null>(null)
 
   // Initialize selected date from value
@@ -86,22 +90,28 @@ export default function SolarHijriDatePicker({
     return undefined
   }
 
+  // Use Persian calendar for Persian language, Gregorian for English
+  const calendar = language === 'fa' ? persian : gregorian
+  const locale = language === 'fa' ? persian_fa : gregorian_en
+  const placeholder = language === 'fa' ? 'تاریخ را انتخاب کنید' : 'Select date'
+  const format = language === 'fa' ? 'YYYY/MM/DD' : 'MM/DD/YYYY'
+
   return (
     <div className={`w-full ${className}`}>
       <DatePicker
         value={selectedDate}
         onChange={handleDateChange}
-        calendar={persian}
-        locale={persian_fa}
+        calendar={calendar}
+        locale={locale}
         minDate={getMinDate()}
         maxDate={getMaxDate()}
         disabled={disabled}
         required={required}
-        format="YYYY/MM/DD"
+        format={format}
         calendarPosition="bottom-right"
         containerClassName="w-full"
         inputClass={`${className} ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
-        placeholder="تاریخ را انتخاب کنید"
+        placeholder={placeholder}
         style={{
           width: '100%',
           height: '100%',

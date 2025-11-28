@@ -356,6 +356,8 @@
     "changeLanguage": "Change Language",
     "languageChanged": "Language changed to {language}",
     "selectLanguage": "Select Language",
+    "language": "Language",
+    "settings": "Settings",
     "photos": "Photos",
     "eventPhotos": "Event Photos",
     "noPhotosAvailable": "No photos available"
@@ -366,6 +368,7 @@
     "map": "Map",
     "favorites": "Favorites",
     "cart": "Cart",
+    "myReservations": "My Reservations",
     "profile": "Profile"
   },
   "pages": {
@@ -557,6 +560,12 @@
       "backToVenues": "Back to Venues",
       "addToFavorites": "Add to Favorites",
       "removeFromFavorites": "Remove from Favorites",
+      "tabs": {
+        "events": "Events",
+        "reviews": "Reviews",
+        "photos": "Photos",
+        "info": "Info"
+      },
       "monday": "Monday",
       "tuesday": "Tuesday",
       "wednesday": "Wednesday",

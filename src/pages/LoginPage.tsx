@@ -7,6 +7,7 @@ import BackButton from '../components/BackButton'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import { useLanguage } from '../contexts/LanguageContext'
 import { toPersianNumbers, toEnglishNumbers } from '../utils/persianNumbers'
+import { getErrorMessage } from '../utils/errorTranslator'
 
 export default function LoginPage() {
   const { state, dispatch } = useStore()
@@ -65,7 +66,8 @@ export default function LoginPage() {
         await sendVerificationCode(formattedPhone)
         setStep('code')
       } catch (error: any) {
-        setError(error.message || t('common.failedToSendCode'))
+        const translatedError = getErrorMessage(error, language)
+        setError(translatedError || t('common.failedToSendCode'))
       } finally {
         setLoading(false)
       }
@@ -95,7 +97,8 @@ export default function LoginPage() {
           setTimeout(() => setShowRatePopup(true), 1000)
         }
       } catch (error: any) {
-        setError(error.message || t('common.loginFailed'))
+        const translatedError = getErrorMessage(error, language)
+        setError(translatedError || t('common.loginFailed'))
       } finally {
         setLoading(false)
       }
@@ -127,7 +130,8 @@ export default function LoginPage() {
       }
       setTimeout(() => setShowRatePopup(true), 1000)
     } catch (error: any) {
-      setError(error.message || t('common.failedToCompleteProfile'))
+      const translatedError = getErrorMessage(error, language)
+      setError(translatedError || t('common.failedToCompleteProfile'))
     } finally {
       setLoading(false)
     }

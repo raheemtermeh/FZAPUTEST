@@ -151,6 +151,8 @@ export interface Comment {
   customer: Customer
   event?: Event
   social_hub?: SocialHub
+  parent_comment?: string | null
+  replies?: Comment[]
 }
 
 export interface TicketComment {
@@ -427,6 +429,24 @@ export const apiService = {
     
     delete: (id: string) => 
       apiClient.delete<void>(`/comments/${id}/`, ['comments', 'comments_list', `comment_${id}`, 'events', 'social_hubs']),
+    
+    getReplies: async (commentId: string) => {
+      // Use query parameter on the comments list endpoint
+      // Pass parent_comment as params object, not in URL string
+      // Disable cache to ensure fresh data
+      try {
+        const response = await apiClient.get<ApiResponse<Comment>>('/comments/', { parent_comment: commentId }, {
+          enabled: false, // Disable cache for replies to get fresh data
+          ttl: 0,
+          tags: ['comments', `comment_${commentId}`, 'replies'],
+        })
+        console.log(`getReplies response for comment ${commentId}:`, response)
+        return response
+      } catch (error) {
+        console.error(`Error fetching replies for comment ${commentId}:`, error)
+        throw error
+      }
+    },
   },
 
   // Support Tickets

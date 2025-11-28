@@ -93,6 +93,8 @@ export interface Comment {
   customer: Customer
   event?: EventItem
   social_hub?: SocialHub
+  parent_comment?: string | null
+  replies?: Comment[]
 }
 
 // Sample Social Hubs

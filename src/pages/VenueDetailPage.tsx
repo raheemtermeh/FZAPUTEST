@@ -407,10 +407,10 @@ export default function VenueDetailPage() {
           
           <div className="flex gap-1 overflow-x-auto scrollbar-hide pb-1 scroll-smooth">
             {[
-              { key: 'events', label: t('pages.venueDetail.categories'), icon: 'calendar' },
-              { key: 'reviews', label: t('pages.venueDetail.reviews'), icon: 'star' },
-              { key: 'photos', label: t('pages.venueDetail.photos'), icon: 'user' },
-              { key: 'info', label: t('pages.venueDetail.info'), icon: 'location' }
+              { key: 'events', label: t('pages.venueDetail.tabs.events'), icon: 'calendar' },
+              { key: 'reviews', label: t('pages.venueDetail.tabs.reviews'), icon: 'star' },
+              { key: 'photos', label: t('pages.venueDetail.tabs.photos'), icon: 'user' },
+              { key: 'info', label: t('pages.venueDetail.tabs.info'), icon: 'location' }
             ].map(tab => (
               <button
                 key={tab.key}

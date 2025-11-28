@@ -69,7 +69,12 @@ export default function RatingReview({ eventId, socialHubId, onClose }: RatingRe
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (rating === 0) return
+    
+    // Validate rating
+    if (!rating || rating === 0 || rating < 1 || rating > 5) {
+      alert('لطفاً امتیازی بین 1 تا 5 انتخاب کنید')
+      return
+    }
 
     // For venue ratings, validate participation
     if (socialHubId && !eventId) {
@@ -91,15 +96,21 @@ export default function RatingReview({ eventId, socialHubId, onClose }: RatingRe
       const targetEventId = eventId || selectedEventId
       if (!targetEventId) {
         alert('لطفاً رویدادی را انتخاب کنید')
+        setIsSubmitting(false)
         return
       }
 
+      // Ensure rating is a valid number between 1-5
+      const validRating = Math.max(1, Math.min(5, Math.round(rating)))
+      
       const ratingData = {
-        rating,
-        customer: state.auth.user!.id,
-        event: targetEventId
+        rating: validRating, // Number between 1-5
+        customer: state.auth.user!.id, // User ID
+        event: targetEventId, // Event ID
+        ...(socialHubId && { social_hub: socialHubId }) // Venue ID (optional, will be set from event if not provided)
       }
       
+      console.log('Submitting rating:', ratingData)
       const newRating = await apiService.ratings.create(ratingData)
       dispatch({ type: 'add_rating', rating: newRating })
 
@@ -108,7 +119,8 @@ export default function RatingReview({ eventId, socialHubId, onClose }: RatingRe
         const commentData = {
           comment: review.trim(),
           customer: state.auth.user!.id,
-          event: targetEventId
+          event: targetEventId,
+          ...(socialHubId && { social_hub: socialHubId }) // Include venue/social_hub if available
         }
         
         const newComment = await apiService.comments.create(commentData)
@@ -136,20 +148,41 @@ export default function RatingReview({ eventId, socialHubId, onClose }: RatingRe
       if (onClose) {
         onClose()
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error submitting review:', error)
+      console.error('Error details:', error.response?.data)
       
-      // Check if it's a validation error about attendance
-      if (error.response?.data?.event || error.response?.data?.non_field_errors) {
-        const errorMessage = error.response.data.event?.[0] || error.response.data.non_field_errors?.[0]
-        if (errorMessage && errorMessage.includes('حضور نداشتید')) {
-          alert('شما در رویداد برگزار شده حضور نداشتید')
-        } else {
-          alert(t('pages.reviews.submitFailed'))
+      // Extract error message
+      let errorMessage = error.message || t('pages.reviews.submitFailed')
+      
+      // Check for specific error types
+      if (error.response?.data) {
+        const errorData = error.response.data
+        
+        // Check for field-specific errors
+        if (errorData.rating) {
+          errorMessage = Array.isArray(errorData.rating) ? errorData.rating[0] : errorData.rating
+        } else if (errorData.event) {
+          errorMessage = Array.isArray(errorData.event) ? errorData.event[0] : errorData.event
+        } else if (errorData.customer) {
+          errorMessage = Array.isArray(errorData.customer) ? errorData.customer[0] : errorData.customer
+        } else if (errorData.non_field_errors) {
+          errorMessage = Array.isArray(errorData.non_field_errors) 
+            ? errorData.non_field_errors.join(', ') 
+            : errorData.non_field_errors
+        } else if (errorData.detail) {
+          errorMessage = errorData.detail
+        } else if (errorData.error) {
+          errorMessage = errorData.error
         }
-      } else {
-        alert(t('pages.reviews.submitFailed'))
+        
+        // Check for Persian error messages
+        if (typeof errorMessage === 'string' && errorMessage.includes('حضور نداشتید')) {
+          errorMessage = 'شما در رویداد برگزار شده حضور نداشتید'
+        }
       }
+      
+      alert(errorMessage)
     } finally {
       setIsSubmitting(false)
     }

@@ -5,6 +5,7 @@ import { useEnrichedReservations } from '../hooks/useEnrichedReservations'
 import Icon from '../components/Icon'
 import EventCard from '../components/EventCard'
 import SocialHubCard from '../components/SocialHubCard'
+import LanguageSwitcher from '../components/LanguageSwitcher'
 import { useLanguage } from '../contexts/LanguageContext'
 import { authService } from '../services/authService'
 import { formatPersianCurrency, formatPersianNumber, formatNumber, formatCurrency } from '../utils/persianNumbers'
@@ -36,6 +37,7 @@ export default function ProfilePage() {
   const [isVerifyingPhone, setIsVerifyingPhone] = useState(false)
   const [originalPhoneNumber, setOriginalPhoneNumber] = useState('')
   const [showSuccessMessage, setShowSuccessMessage] = useState(false)
+  const [showSettingsModal, setShowSettingsModal] = useState(false)
   
   // Compute original phone digits (10 digits) from stored number
   const originalDigits = useMemo(() => {
@@ -701,47 +703,14 @@ export default function ProfilePage() {
             </button>
           </div>
 
-          {/* Quick Stats */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4">
+          {/* Settings Button */}
+          <div className="mt-4">
             <button 
-              onClick={() => navigate('/reservations?status=pending')}
-              className="card p-3 sm:p-4 text-center hover-scale transition-all duration-200 hover:bg-slate-800/40"
+              onClick={() => setShowSettingsModal(true)}
+              className="btn-secondary w-full py-4 text-lg font-semibold"
             >
-              <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-full bg-blue-500/20 mx-auto mb-2 sm:mb-3 flex items-center justify-center">
-                <Icon name="calendar" className="w-4 h-4 sm:w-6 sm:h-6 text-blue-400" />
-              </div>
-              <h3 className="font-semibold text-sm sm:text-base">{allPendingReservations.length}</h3>
-              <p className="text-xs sm:text-sm text-slate-400">{t('common.pending')}</p>
-            </button>
-            <button 
-              onClick={() => navigate('/reservations?status=confirmed')}
-              className="card p-3 sm:p-4 text-center hover-scale transition-all duration-200 hover:bg-slate-800/40"
-            >
-              <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-full bg-green-500/20 mx-auto mb-2 sm:mb-3 flex items-center justify-center">
-                <Icon name="check" className="w-4 h-4 sm:w-6 sm:h-6 text-green-400" />
-              </div>
-              <h3 className="font-semibold text-sm sm:text-base">{confirmedReservations.length}</h3>
-              <p className="text-xs sm:text-sm text-slate-400">{t('common.confirmed')}</p>
-            </button>
-            <button 
-              onClick={() => navigate('/reservations?status=completed')}
-              className="card p-3 sm:p-4 text-center hover-scale transition-all duration-200 hover:bg-slate-800/40"
-            >
-              <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-full bg-purple-500/20 mx-auto mb-2 sm:mb-3 flex items-center justify-center">
-                <Icon name="star" className="w-4 h-4 sm:w-6 sm:h-6 text-purple-400" />
-              </div>
-              <h3 className="font-semibold text-sm sm:text-base">{completedReservations.length}</h3>
-              <p className="text-xs sm:text-sm text-slate-400">{t('common.completed')}</p>
-            </button>
-            <button 
-              onClick={() => navigate('/reservations?status=cancelled')}
-              className="card p-3 sm:p-4 text-center hover-scale transition-all duration-200 hover:bg-slate-800/40"
-            >
-              <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-full bg-red-500/20 mx-auto mb-2 sm:mb-3 flex items-center justify-center">
-                <Icon name="close" className="w-4 h-4 sm:w-6 sm:h-6 text-red-400" />
-              </div>
-              <h3 className="font-semibold text-sm sm:text-base">{cancelledReservations.length}</h3>
-              <p className="text-xs sm:text-sm text-slate-400">{t('common.cancelled')}</p>
+              <Icon name="settings" className="w-5 h-5" />
+              <span>{t('common.settings') || 'Settings'}</span>
             </button>
           </div>
 
@@ -1040,6 +1009,34 @@ export default function ProfilePage() {
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Settings Modal */}
+      {showSettingsModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="glass-card p-6 max-w-md w-full space-y-6 animate-scale-in">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold text-white">
+                {t('common.settings') || 'Settings'}
+              </h3>
+              <button
+                onClick={() => setShowSettingsModal(false)}
+                className="text-slate-400 hover:text-white transition-colors"
+              >
+                <Icon name="close" className="w-5 h-5" />
+              </button>
+            </div>
+            
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-300 mb-3">
+                  {t('common.language') || 'Language'}
+                </label>
+                <LanguageSwitcher />
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

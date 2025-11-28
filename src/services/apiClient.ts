@@ -12,7 +12,6 @@ interface CacheOptions {
 class ApiClient {
   private baseURL: string
   private timeout: number
-  private isRefreshing: boolean = false
 
   constructor() {
     this.baseURL = API_CONFIG.API_BASE_URL
@@ -56,87 +55,6 @@ class ApiClient {
   }
 
   /**
-   * Refresh access token using refresh token
-   */
-  private async refreshAccessToken(): Promise<string | null> {
-    if (this.isRefreshing) {
-      // If a refresh is already in progress, poll for the new token briefly
-      // to avoid multiple concurrent refreshes
-      return new Promise(resolve => {
-        const start = Date.now()
-        const interval = setInterval(() => {
-          const newToken = localStorage.getItem('access_token')
-          if (newToken || Date.now() - start > 1500) {
-            clearInterval(interval)
-            resolve(newToken)
-          }
-        }, 100)
-      })
-    }
-    
-    const refreshToken = localStorage.getItem('refresh_token')
-    if (!refreshToken) {
-      return null
-    }
-    
-    this.isRefreshing = true
-    try {
-      const response = await fetch(`${this.baseURL}/auth/token/refresh/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh: refreshToken }),
-      })
-      if (!response.ok) {
-        localStorage.removeItem('access_token')
-        localStorage.removeItem('refresh_token')
-        return null
-      }
-      const data = await response.json()
-      const newAccess = data?.access
-      if (newAccess) {
-        localStorage.setItem('access_token', newAccess)
-        return newAccess
-      }
-      return null
-    } catch (e) {
-      localStorage.removeItem('access_token')
-      localStorage.removeItem('refresh_token')
-      return null
-    } finally {
-      this.isRefreshing = false
-    }
-  }
-  
-  /**
-   * Wrapper around fetch that attaches Authorization and retries once on 401 with refresh
-   */
-  private async authorizedFetch(input: string, init: RequestInit = {}, requireAuth: boolean = true): Promise<Response> {
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      ...(init.headers as Record<string, string> | undefined),
-    }
-    
-    if (requireAuth) {
-      Object.assign(headers, this.getAuthHeaders())
-    }
-    
-    let response = await fetch(input, { ...init, headers })
-    
-    if (requireAuth && response.status === 401) {
-      const newAccess = await this.refreshAccessToken()
-      if (newAccess) {
-        const retryHeaders: Record<string, string> = {
-          ...headers,
-          'Authorization': `Bearer ${newAccess}`,
-        }
-        response = await fetch(input, { ...init, headers: retryHeaders })
-      }
-    }
-    
-    return response
-  }
-
-  /**
    * Make a GET request with optional caching
    */
   async get<T>(
@@ -154,22 +72,28 @@ class ApiClient {
       }
     }
 
-    const url = new URL(this.getUrl(endpoint))
+    // Build URL - handle endpoints that might already have query parameters
+    const baseUrl = this.getUrl(endpoint)
+    const url = new URL(baseUrl)
     
-    // Add query parameters
+    // Add query parameters from params object
     if (params) {
       Object.entries(params).forEach(([key, value]) => {
         if (value !== undefined && value !== null) {
-          url.searchParams.append(key, String(value))
+          url.searchParams.set(key, String(value)) // Use set to override if exists
         }
       })
     }
+    
+    console.log(`API GET request: ${url.toString()}`)
 
-    const response = await this.authorizedFetch(
-      url.toString(),
-      { method: 'GET' },
-      true
-    )
+    const response = await fetch(url.toString(), {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        ...this.getAuthHeaders(),
+      },
+    })
 
     if (!response.ok) {
       let errorMessage = `HTTP error! status: ${response.status}`
@@ -207,24 +131,52 @@ class ApiClient {
    * Make a POST request
    */
   async post<T>(endpoint: string, data?: any, invalidateCache?: string[]): Promise<T> {
-    const response = await this.authorizedFetch(
-      this.getUrl(endpoint),
-      {
-        method: 'POST',
-        body: data ? JSON.stringify(data) : undefined,
+    const response = await fetch(this.getUrl(endpoint), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...this.getAuthHeaders(),
       },
-      true
-    )
+      body: data ? JSON.stringify(data) : undefined,
+    })
 
     if (!response.ok) {
       let errorMessage = `HTTP error! status: ${response.status}`
+      let errorData: any = null
       try {
-        const errorData = await response.json()
-        errorMessage = errorData.detail || errorData.error || errorData.message || errorMessage
+        errorData = await response.json()
+        // Handle different error response formats
+        if (errorData.detail) {
+          errorMessage = errorData.detail
+        } else if (errorData.error) {
+          errorMessage = errorData.error
+        } else if (errorData.message) {
+          errorMessage = errorData.message
+        } else if (errorData.non_field_errors && Array.isArray(errorData.non_field_errors)) {
+          errorMessage = errorData.non_field_errors.join(', ')
+        } else if (typeof errorData === 'object') {
+          // Handle field-specific errors
+          const fieldErrors = Object.entries(errorData)
+            .map(([field, errors]: [string, any]) => {
+              if (Array.isArray(errors)) {
+                return `${field}: ${errors.join(', ')}`
+              }
+              return `${field}: ${errors}`
+            })
+            .join('; ')
+          if (fieldErrors) {
+            errorMessage = fieldErrors
+          }
+        }
       } catch (e) {
         errorMessage = response.statusText || errorMessage
       }
-      throw new Error(errorMessage)
+      
+      // Create error with full details
+      const error = new Error(errorMessage) as any
+      error.status = response.status
+      error.response = { data: errorData, status: response.status }
+      throw error
     }
 
     let result: T
@@ -249,14 +201,14 @@ class ApiClient {
    * Make a PUT request
    */
   async put<T>(endpoint: string, data?: any, invalidateCache?: string[]): Promise<T> {
-    const response = await this.authorizedFetch(
-      this.getUrl(endpoint),
-      {
-        method: 'PUT',
-        body: data ? JSON.stringify(data) : undefined,
+    const response = await fetch(this.getUrl(endpoint), {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...this.getAuthHeaders(),
       },
-      true
-    )
+      body: data ? JSON.stringify(data) : undefined,
+    })
 
     if (!response.ok) {
       let errorMessage = `HTTP error! status: ${response.status}`
@@ -290,14 +242,14 @@ class ApiClient {
    * Make a PATCH request
    */
   async patch<T>(endpoint: string, data?: any, invalidateCache?: string[]): Promise<T> {
-    const response = await this.authorizedFetch(
-      this.getUrl(endpoint),
-      {
-        method: 'PATCH',
-        body: data ? JSON.stringify(data) : undefined,
+    const response = await fetch(this.getUrl(endpoint), {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...this.getAuthHeaders(),
       },
-      true
-    )
+      body: data ? JSON.stringify(data) : undefined,
+    })
 
     if (!response.ok) {
       let errorMessage = `HTTP error! status: ${response.status}`
@@ -331,11 +283,13 @@ class ApiClient {
    * Make a DELETE request
    */
   async delete<T>(endpoint: string, invalidateCache?: string[]): Promise<T> {
-    const response = await this.authorizedFetch(
-      this.getUrl(endpoint),
-      { method: 'DELETE' },
-      true
-    )
+    const response = await fetch(this.getUrl(endpoint), {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        ...this.getAuthHeaders(),
+      },
+    })
 
     if (!response.ok) {
       let errorMessage = `HTTP error! status: ${response.status}`
