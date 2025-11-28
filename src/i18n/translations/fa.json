@@ -354,6 +354,8 @@
     "changeLanguage": "تغییر زبان",
     "languageChanged": "زبان به {language} تغییر کرد",
     "selectLanguage": "انتخاب زبان",
+    "language": "زبان",
+    "settings": "تنظیمات",
     "errorOccurred": "خطایی رخ داد",
     "tryAgain": "دوباره تلاش کنید",
     "connectionError": "خطا در اتصال",
@@ -369,7 +371,21 @@
     "unknownError": "خطای نامشخص",
     "photos": "عکس‌ها",
     "eventPhotos": "عکس‌های رویداد",
-    "noPhotosAvailable": "هیچ عکسی موجود نیست"
+    "noPhotosAvailable": "هیچ عکسی موجود نیست",
+    "errorPhoneRequired": "شماره تلفن الزامی است",
+    "errorPhoneAndCodeRequired": "شماره تلفن و کد تأیید الزامی است",
+    "errorInvalidPhoneFormat": "فرمت شماره تلفن نامعتبر است",
+    "errorVerificationCodeExpired": "کد تأیید منقضی شده است",
+    "errorInvalidVerificationCode": "کد تأیید نامعتبر است",
+    "errorInvalidCredentials": "اطلاعات ورود نامعتبر است",
+    "errorUsernameTaken": "این نام کاربری قبلاً استفاده شده است",
+    "errorNationalCodeTaken": "این کد ملی قبلاً ثبت شده است",
+    "errorOwnerNotFound": "مالک یافت نشد",
+    "errorCustomerNotFound": "مشتری یافت نشد",
+    "errorNetworkFailed": "درخواست شبکه ناموفق بود",
+    "errorConnectionTimeout": "زمان اتصال به پایان رسید",
+    "errorServerError": "خطای سرور",
+    "errorServiceUnavailable": "سرویس در دسترس نیست"
   },
   "validation": {
     "firstNameRequired": "نام الزامی است",
@@ -399,6 +415,7 @@
     "map": "نقشه",
     "favorites": "علاقه‌مندی‌ها",
     "cart": "سبد رزرو",
+    "myReservations": "رزروهای من",
     "profile": "پروفایل"
   },
   "pages": {
@@ -582,6 +599,12 @@
       "backToVenues": "بازگشت به کافه‌ها",
       "addToFavorites": "افزودن به علاقه‌مندی‌ها",
       "removeFromFavorites": "حذف از علاقه‌مندی‌ها",
+      "tabs": {
+        "events": "رویدادها",
+        "reviews": "نظرات",
+        "photos": "عکس‌ها",
+        "info": "اطلاعات"
+      },
       "monday": "دوشنبه",
       "tuesday": "سه‌شنبه",
       "wednesday": "چهارشنبه",

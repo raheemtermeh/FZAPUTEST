@@ -102,7 +102,8 @@ export default function CommentForm({ eventId, socialHubId, onClose }: CommentFo
       const commentData = {
         comment: comment.trim(),
         customer: state.auth.user!.id,
-        event: targetEventId
+        event: targetEventId,
+        ...(socialHubId && { social_hub: socialHubId }) // Include venue/social_hub if available
       }
       
       // Submit to API

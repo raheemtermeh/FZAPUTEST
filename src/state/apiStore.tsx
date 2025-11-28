@@ -383,10 +383,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             const customerData = await apiClient.get(`customers/${userData.id}/`) as any
             dispatch({ type: 'login', customer: customerData })
               
-            // Also load user reservations
+            // Also load user reservations using standard REST API
             try {
-              const reservationsData = await apiClient.get(`reservations/?customer_id=${userData.id}`) as any
-              dispatch({ type: 'set_reservations', reservations: reservationsData.results })
+              const reservationsData = await apiService.reservations.list({ customer_id: userData.id }) as any
+              dispatch({ type: 'set_reservations', reservations: reservationsData.results || reservationsData })
             } catch (error) {
               console.error('Failed to load reservations during auth restore:', error)
             }
