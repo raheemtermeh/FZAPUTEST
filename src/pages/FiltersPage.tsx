@@ -167,7 +167,6 @@ export default function FiltersPage() {
         <div className="space-y-4">
           <h3 className="text-lg font-semibold">{t('common.date')}</h3>
           <div className="space-y-2">
-            <label className="text-sm text-slate-400">{t('common.selectDate')}</label>
             <SolarHijriDatePicker
               value={selectedDate}
               onChange={handleDateChange}
