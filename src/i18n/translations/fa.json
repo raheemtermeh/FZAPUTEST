@@ -412,6 +412,7 @@
   "navigation": {
     "home": "خانه",
     "venues": "کافه‌ها",
+    "events": "رویدادها",
     "map": "نقشه",
     "favorites": "علاقه‌مندی‌ها",
     "cart": "سبد رزرو",
@@ -438,6 +439,10 @@
       "sortByDate": "بر اساس تاریخ",
       "sortByPrice": "بر اساس قیمت",
       "sortByRating": "بر اساس امتیاز",
+      "sortNearYou": "نزدیک من",
+      "sortLastSecond": "لحظه آخری",
+      "sortExpensive": "گران ترین",
+      "sortCheap": "ارزان ترین",
       "eventsFound": "{count} رویداد یافت شد",
       "eventFound": "{count} رویداد یافت شد",
       "noEventsFound": "هیچ رویدادی یافت نشد",

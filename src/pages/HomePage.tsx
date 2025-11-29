@@ -377,7 +377,7 @@ export default function HomePage() {
       <section className="space-y-4 md:space-y-6">
         <div className="flex items-center justify-between">
           <h2 className="text-lg md:text-xl font-bold">{t('common.nearYou')}</h2>
-          <NavLink to="/events" className="text-sm md:text-base text-orange-400 hover:text-orange-300 transition-colors">{t('common.seeAll')}</NavLink>
+          <NavLink to="/events?sort=near-you" className="text-sm md:text-base text-orange-400 hover:text-orange-300 transition-colors">{t('common.seeAll')}</NavLink>
         </div>
         <div className="flex gap-3 md:gap-4 overflow-x-auto pb-4 snap-x snap-mandatory [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {(eventsNotSoldOut || []).slice(0, 3).map(event => (
@@ -394,7 +394,7 @@ export default function HomePage() {
         <div className="flex items-center justify-between">
           <h2 className="text-lg md:text-xl font-bold">{t('common.lastSecondOffers')}</h2>
           <button 
-            onClick={() => navigate('/events?filter=near-time')}
+            onClick={() => navigate('/events?sort=last-second')}
             className="text-sm md:text-base text-orange-400 hover:text-orange-300 transition-colors"
           >
             {t('pages.lastSecondOffers.viewAll')}

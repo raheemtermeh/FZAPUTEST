@@ -59,7 +59,7 @@ export const detectUserLanguage = (storageKey: string = 'funzone-language'): Lan
   }
 
   // Default fallback
-  return 'en'
+  return 'fa'
 }
 
 /**

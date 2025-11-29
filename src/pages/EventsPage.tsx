@@ -9,16 +9,31 @@ import { useLanguage } from '../contexts/LanguageContext'
 import { formatPersianNumber } from '../utils/persianNumbers'
 import { filterEventsWithOpenTicketSales, filterEventsNotSoldOut } from '../utils/eventStatusUpdater'
 
+// Helper function to calculate distance between two coordinates (Haversine formula)
+function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371 // Radius of the Earth in km
+  const dLat = (lat2 - lat1) * Math.PI / 180
+  const dLon = (lon2 - lon1) * Math.PI / 180
+  const a = 
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2)
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+  return R * c // Distance in km
+}
+
 export default function EventsPage() {
   const [searchParams] = useSearchParams()
   const { state, dispatch } = useStore()
   const { t, isRTL } = useLanguage()
   const [searchQuery, setSearchQuery] = useState('')
-  const [sortBy, setSortBy] = useState<'date' | 'price' | 'rating'>('date')
+  const [sortBy, setSortBy] = useState<'near-you' | 'last-second' | 'expensive' | 'cheap'>('near-you')
+  const [userLocation, setUserLocation] = useState<{ lat: number; lon: number } | null>(null)
   
   const categoryId = searchParams.get('category')
   const filterType = searchParams.get('filter')
   const searchParam = searchParams.get('search')
+  const sortParam = searchParams.get('sort')
   const category = categoryId ? (state.eventCategories || []).find(cat => cat.id === categoryId) : null
   
   // Initialize search query from URL parameter
@@ -27,6 +42,32 @@ export default function EventsPage() {
       setSearchQuery(searchParam)
     }
   }, [searchParam])
+
+  // Initialize sort from URL parameter
+  useEffect(() => {
+    if (sortParam && ['near-you', 'last-second', 'expensive', 'cheap'].includes(sortParam)) {
+      setSortBy(sortParam as 'near-you' | 'last-second' | 'expensive' | 'cheap')
+    }
+  }, [sortParam])
+
+  // Get user location for "Near you" sorting
+  useEffect(() => {
+    if (navigator.geolocation && sortBy === 'near-you' && !userLocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setUserLocation({
+            lat: position.coords.latitude,
+            lon: position.coords.longitude
+          })
+        },
+        (error) => {
+          console.log('Geolocation error:', error)
+          // Default to Tehran if geolocation fails
+          setUserLocation({ lat: 35.6892, lon: 51.3890 })
+        }
+      )
+    }
+  }, [sortBy, userLocation])
 
   // Filter events based on URL parameters
   const allEvents = useUnfilteredEvents()
@@ -76,14 +117,52 @@ export default function EventsPage() {
     ? eventsWithOpenTicketSales 
     : filterEventsNotSoldOut(eventsWithOpenTicketSales)
 
+  // Sort and filter events based on sort option
+  let eventsToSort = [...eventsNotSoldOut]
+  
+  // For "Last second offers", filter events happening soon (within next 7 days)
+  if (sortBy === 'last-second') {
+    const now = new Date()
+    const sevenDaysFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
+    eventsToSort = eventsToSort.filter(event => {
+      if (!event.start_time) return false
+      const eventDate = new Date(event.start_time)
+      return eventDate > now && eventDate <= sevenDaysFromNow
+    })
+  }
+
   // Sort events
-  const sortedEvents = [...eventsNotSoldOut].sort((a, b) => {
+  const sortedEvents = eventsToSort.sort((a, b) => {
     switch (sortBy) {
-      case 'price':
+      case 'near-you':
+        if (!userLocation) {
+          // If no location, sort by date as fallback
+          return new Date(a.start_time).getTime() - new Date(b.start_time).getTime()
+        }
+        const aLat = a.social_hub?.latitude
+        const aLon = a.social_hub?.longitude
+        const bLat = b.social_hub?.latitude
+        const bLon = b.social_hub?.longitude
+        
+        if (!aLat || !aLon) return 1 // Events without location go to end
+        if (!bLat || !bLon) return -1
+        
+        const distanceA = calculateDistance(userLocation.lat, userLocation.lon, aLat, aLon)
+        const distanceB = calculateDistance(userLocation.lat, userLocation.lon, bLat, bLon)
+        return distanceA - distanceB
+        
+      case 'last-second':
+        // Sort by start time (soonest first)
+        return new Date(a.start_time).getTime() - new Date(b.start_time).getTime()
+        
+      case 'expensive':
+        // Sort by price descending
+        return b.price - a.price
+        
+      case 'cheap':
+        // Sort by price ascending
         return a.price - b.price
-      case 'rating':
-        return (b.average_rating || 0) - (a.average_rating || 0)
-      case 'date':
+        
       default:
         return new Date(a.start_time).getTime() - new Date(b.start_time).getTime()
     }
@@ -155,12 +234,13 @@ export default function EventsPage() {
           </h2>
           <select
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as 'date' | 'price' | 'rating')}
+            onChange={(e) => setSortBy(e.target.value as 'near-you' | 'last-second' | 'expensive' | 'cheap')}
             className="px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-slate-100 focus:outline-none focus:border-purple-500"
           >
-            <option value="date">{t('pages.events.sortByDate')}</option>
-            <option value="price">{t('pages.events.sortByPrice')}</option>
-            <option value="rating">{t('pages.events.sortByRating')}</option>
+            <option value="near-you">{t('pages.events.sortNearYou')}</option>
+            <option value="last-second">{t('pages.events.sortLastSecond')}</option>
+            <option value="expensive">{t('pages.events.sortExpensive')}</option>
+            <option value="cheap">{t('pages.events.sortCheap')}</option>
           </select>
         </div>
 

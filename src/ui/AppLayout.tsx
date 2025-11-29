@@ -107,9 +107,9 @@ export default function AppLayout() {
             <div className="grid grid-cols-5 gap-1 sm:gap-2">
               <TabLink to="/" label="navigation.home" icon="🏠" />
               <TabLink to="/venues" label="navigation.venues" icon="🏢" />
+              <TabLink to="/events" label="navigation.events" icon="🎉" />
               <TabLink to="/map" label="navigation.map" icon="🗺️" />
               <TabLink to="/reservations" label="navigation.myReservations" icon="📅" />
-              <TabLink to="/profile" label="navigation.profile" icon="👤" />
             </div>
           </div>
         </div>
