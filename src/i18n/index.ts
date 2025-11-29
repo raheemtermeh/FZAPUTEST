@@ -14,7 +14,7 @@ export const translations: Record<Language, Translations> = {
   fa: faTranslations
 }
 
-export const defaultLanguage: Language = 'en'
+export const defaultLanguage: Language = 'fa'
 
 export const supportedLanguages: Language[] = ['en', 'fa']
 

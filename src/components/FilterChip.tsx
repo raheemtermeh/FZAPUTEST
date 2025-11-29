@@ -1,5 +1,6 @@
 import { useStore } from '../state/apiStore'
 import type { EventCategoryType } from '../data/events'
+import { useLanguage } from '../contexts/LanguageContext'
 
 interface FilterChipProps {
   category: EventCategoryType
@@ -9,6 +10,7 @@ interface FilterChipProps {
 
 export default function FilterChip({ category, isActive, onClick }: FilterChipProps) {
   const { state } = useStore()
+  const { t } = useLanguage()
   const active = isActive !== undefined ? isActive : state.filters.categories.some(cat => cat.id === category.id)
 
   const handleClick = () => {
@@ -27,7 +29,7 @@ export default function FilterChip({ category, isActive, onClick }: FilterChipPr
         active ? 'chip-active shadow-glow' : 'hover:bg-slate-700/60 hover:border-slate-600'
       }`}
     >
-      {category.name}
+      {t(`common.categoryNames.${category.name}`) || category.name}
     </button>
   )
 }

@@ -4,12 +4,12 @@ import { useStore } from '../state/apiStore'
 import Icon from '../components/Icon'
 import SocialHubCard from '../components/SocialHubCard'
 import { useLanguage } from '../contexts/LanguageContext'
-import { formatPersianNumber } from '../utils/persianNumbers'
+import { formatNumber } from '../utils/persianNumbers'
 
 export default function SocialHubsPage() {
   const [searchParams] = useSearchParams()
   const { state, dispatch } = useStore()
-  const { t, isRTL } = useLanguage()
+  const { t, isRTL, language } = useLanguage()
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState<'name' | 'rating' | 'events'>('name')
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
@@ -55,7 +55,7 @@ export default function SocialHubsPage() {
         <div className="flex items-center gap-2">
           <Icon name="location" className="w-5 h-5 text-purple-400" />
           <span className="text-responsive-sm text-slate-400 style={{ fontSize: '20%' }} ">
-            {t('pages.venues.venuesCount').replace('{count}', formatPersianNumber(state.socialHubs.length))}
+            {t('pages.venues.venuesCount').replace('{count}', formatNumber(state.socialHubs.length, language))}
           </span>
         </div>
       </div>
@@ -125,8 +125,8 @@ export default function SocialHubsPage() {
         <div className="flex items-center justify-between">
           <h2 className="text-responsive-lg font-semibold">
             {filteredHubs.length === 1 
-              ? t('pages.venues.venueFound').replace('{count}', filteredHubs.length.toString())
-              : t('pages.venues.venuesFound').replace('{count}', filteredHubs.length.toString())
+              ? t('pages.venues.venueFound').replace('{count}', formatNumber(filteredHubs.length, language))
+              : t('pages.venues.venuesFound').replace('{count}', formatNumber(filteredHubs.length, language))
             }
           </h2>
           
@@ -172,8 +172,6 @@ export default function SocialHubsPage() {
           </div>
         )}
       </div>
-
-s
     </div>
   )
 }

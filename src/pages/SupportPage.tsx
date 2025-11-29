@@ -4,9 +4,10 @@ import { useLanguage } from '../contexts/LanguageContext'
 import { useStore } from '../state/apiStore'
 import BackButton from '../components/BackButton'
 import { apiService, SupportTicket, TicketComment } from '../services/api'
+import { formatDate } from '../utils/persianNumbers'
 
 export default function SupportPage() {
-  const { t, isRTL } = useLanguage()
+  const { t, isRTL, language } = useLanguage()
   const { state, dispatch } = useStore()
   const navigate = useNavigate()
   const [activeTab, setActiveTab] = useState<'contact' | 'tickets' | 'create'>('contact')
@@ -233,8 +234,8 @@ export default function SupportPage() {
     setShowTicketDetails(true)
   }
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('fa-IR', {
+  const formatDateLocal = (dateString: string) => {
+    return formatDate(dateString, language, {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -430,7 +431,7 @@ export default function SupportPage() {
                     </p>
                     <div className="flex items-center gap-4 text-responsive-xs text-slate-500">
                       <span>📁 {categories.find(cat => cat.value === ticket.category)?.label || ticket.category}</span>
-                      <span>📅 {formatDate(ticket.created_at)}</span>
+                      <span>📅 {formatDateLocal(ticket.created_at)}</span>
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-2">
@@ -703,7 +704,7 @@ export default function SupportPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-slate-500">📅</span>
-                    <span className="text-slate-300">{formatDate(selectedTicket.created_at)}</span>
+                    <span className="text-slate-300">{formatDateLocal(selectedTicket.created_at)}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className={`chip text-xs ${getStatusColor(selectedTicket.status)}`}>
@@ -739,7 +740,7 @@ export default function SupportPage() {
                           {comment.is_admin ? t('pages.support.supportTeam') : comment.author_name}
                         </span>
                         <span className="text-xs text-slate-500">
-                          {formatDate(comment.created_at)}
+                          {formatDateLocal(comment.created_at)}
                         </span>
                         {comment.is_admin ? (
                           <span className="text-xs bg-blue-500/20 text-blue-400 px-2 py-1 rounded">

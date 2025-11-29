@@ -415,7 +415,7 @@ export default function EventDetailsPage() {
                 {t('common.availableSpots')}
               </span>
               <span className="text-responsive-sm font-bold text-green-400">
-                {formatPersianNumber(eventData.capacity - (eventData.total_reserved_people || 0))} {t('common.spotsLeft')}
+                {formatNumber(eventData.capacity - (eventData.total_reserved_people || 0), language)} {t('common.spotsLeft')}
               </span>
             </div>
             
@@ -447,7 +447,7 @@ export default function EventDetailsPage() {
                         <div className="absolute -top-2 left-1/2 transform -translate-x-1/2 w-4 h-4 bg-yellow-400 rounded-full border-2 border-slate-700 shadow-md"></div>
                         {/* Label below */}
                         <div className="absolute -bottom-5 left-1/2 transform -translate-x-1/2 text-[10px] text-yellow-400 font-bold whitespace-nowrap">
-                          {formatPersianNumber(minimumCapacity)}
+                          {formatNumber(minimumCapacity, language)}
                         </div>
                       </div>
                     )}
@@ -461,15 +461,15 @@ export default function EventDetailsPage() {
               <div className="flex items-center gap-4">
                 <span className="text-slate-300">
                   {eventData.minimum_seats_progress 
-                    ? `${formatPersianNumber(eventData.minimum_seats_progress.currently_reserved)}/${formatPersianNumber(eventData.capacity)} ${t('common.reserved')}`
-                    : `${formatPersianNumber(eventData.total_reserved_people || 0)}/${formatPersianNumber(eventData.capacity)} ${t('common.reserved')}`
+                    ? `${formatNumber(eventData.minimum_seats_progress.currently_reserved, language)}/${formatNumber(eventData.capacity, language)} ${t('common.reserved')}`
+                    : `${formatNumber(eventData.total_reserved_people || 0, language)}/${formatNumber(eventData.capacity, language)} ${t('common.reserved')}`
                   }
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <div className="flex items-center gap-1">
                   <div className="w-2 h-2 bg-yellow-400 rounded-full"></div>
-                  <span className="text-yellow-400">{t('pages.reservation.minimumCapacity')}: {formatPersianNumber(eventData.minimum || eventData.minimum_seats_progress?.minimum_required || 0)}</span>
+                  <span className="text-yellow-400">{t('pages.reservation.minimumCapacity')}: {formatNumber(eventData.minimum || eventData.minimum_seats_progress?.minimum_required || 0, language)}</span>
                 </div>
               </div>
             </div>
@@ -479,7 +479,7 @@ export default function EventDetailsPage() {
               <div className="text-xs mt-2">
                 <span className={eventData.minimum_seats_progress.meets_requirement ? 'text-green-400' : 'text-yellow-400'}>
                   {eventData.minimum_seats_progress.remaining_needed > 0 
-                    ? t('pages.reservation.needMoreSeats', { count: formatPersianNumber(eventData.minimum_seats_progress.remaining_needed) })
+                    ? t('pages.reservation.needMoreSeats', { count: formatNumber(eventData.minimum_seats_progress.remaining_needed, language) })
                     : t('pages.reservation.minimumMet')
                   }
                 </span>
@@ -497,7 +497,7 @@ export default function EventDetailsPage() {
               <span className="text-responsive-sm text-slate-400">{t('common.rating')}</span>
               <div className="flex items-center gap-1">
                 <Icon name="star" className="w-4 h-4 text-yellow-400 fill-current" />
-                <span className="text-responsive-sm font-medium">{formatPersianNumber(eventData.average_rating, 1)} ({formatPersianNumber(eventData.ratings_count)} {t('common.reviews')})</span>
+                <span className="text-responsive-sm font-medium">{formatNumber(eventData.average_rating, language, 1)} ({formatNumber(eventData.ratings_count, language)} {t('common.reviews')})</span>
               </div>
             </div>
           )}
@@ -569,11 +569,11 @@ export default function EventDetailsPage() {
           <div className="flex items-center gap-4 text-responsive-sm text-slate-400">
             <div className="flex items-center gap-1">
               <Icon name="star" className="w-4 h-4 text-yellow-400 fill-current" />
-              <span>{eventData.social_hub.average_rating ? formatPersianNumber(eventData.social_hub.average_rating, 1) : 'N/A'}</span>
+              <span>{eventData.social_hub.average_rating ? formatNumber(eventData.social_hub.average_rating, language, 1) : 'N/A'}</span>
             </div>
             <div className="flex items-center gap-1">
               <Icon name="calendar" className="w-4 h-4 text-blue-400" />
-              <span>{formatPersianNumber(eventData.social_hub.events_count)} {t('common.events')}</span>
+              <span>{formatNumber(eventData.social_hub.events_count, language)} {t('common.events')}</span>
             </div>
           </div>
           

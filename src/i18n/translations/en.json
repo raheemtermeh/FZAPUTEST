@@ -365,6 +365,7 @@
   "navigation": {
     "home": "Home",
     "venues": "Venues",
+    "events": "Events",
     "map": "Map",
     "favorites": "Favorites",
     "cart": "Cart",
@@ -391,6 +392,10 @@
       "sortByDate": "Sort by Date",
       "sortByPrice": "Sort by Price",
       "sortByRating": "Sort by Rating",
+      "sortNearYou": "Near you",
+      "sortLastSecond": "Last second offers",
+      "sortExpensive": "Expensive",
+      "sortCheap": "Cheap",
       "eventsFound": "{count} Events Found",
       "eventFound": "{count} Event Found",
       "noEventsFound": "No events found",
