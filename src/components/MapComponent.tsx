@@ -329,10 +329,10 @@ const MapComponent: React.FC<MapComponentProps> = ({
               icon={customIcon}
             >
               <Popup>
-                <div className="p-0 min-w-[280px] max-w-[320px]">
+                <div className="p-0 min-w-[120px] max-w-[140px]">
                   {/* Image Header */}
                   {socialHub && (socialHub.image_url || (socialHub as any).gallery_images?.[0]) ? (
-                    <div className="w-full h-32 overflow-hidden rounded-t-lg">
+                    <div className="w-full h-16 overflow-hidden rounded-t-lg">
                       <img
                         src={socialHub.image_url || (socialHub as any).gallery_images?.[0] || '/placeholder-venue.jpg'}
                         alt={venue.name}
@@ -345,32 +345,32 @@ const MapComponent: React.FC<MapComponentProps> = ({
                       />
                     </div>
                   ) : (
-                    <div className="w-full h-32 bg-gradient-to-br from-blue-500 to-purple-600 rounded-t-lg flex items-center justify-center">
-                      <Icon name="map-pin" className="w-12 h-12 text-white opacity-80" />
+                    <div className="w-full h-16 bg-gradient-to-br from-blue-500 to-purple-600 rounded-t-lg flex items-center justify-center">
+                      <Icon name="map-pin" className="w-5 h-5 text-white opacity-80" />
                     </div>
                   )}
                   
                   {/* Content */}
-                  <div className="p-4 bg-white">
-                    <h3 className="font-bold text-lg text-slate-900 mb-2 leading-tight">
+                  <div className="p-2 bg-white">
+                    <h3 className="font-bold text-xs text-slate-900 mb-1 leading-tight line-clamp-2">
                       {venue.name}
                     </h3>
                     
-                    <div className="flex items-start gap-2 mb-3">
-                      <Icon name="map-pin" className="w-4 h-4 text-slate-500 mt-0.5 flex-shrink-0" />
-                      <p className="text-sm text-slate-600 line-clamp-2 leading-relaxed">
+                    <div className="flex items-start gap-1 mb-1.5">
+                      <Icon name="map-pin" className="w-2.5 h-2.5 text-slate-500 mt-0.5 flex-shrink-0" />
+                      <p className="text-[10px] text-slate-600 line-clamp-2 leading-tight">
                         {venue.address}
                       </p>
                     </div>
                     
                     {/* Rating */}
                     {venue.rating && (
-                      <div className="flex items-center gap-1.5 mb-4 pb-3 border-b border-slate-200">
-                        <span className="text-yellow-500 text-lg">⭐</span>
-                        <span className="text-sm font-semibold text-slate-700">
+                      <div className="flex items-center gap-1 mb-2 pb-1.5 border-b border-slate-200">
+                        <span className="text-yellow-500 text-xs">⭐</span>
+                        <span className="text-[10px] font-semibold text-slate-700">
                           {formatPersianNumber(venue.rating.toFixed(1))}
                         </span>
-                        <span className="text-xs text-slate-500">/5</span>
+                        <span className="text-[10px] text-slate-500">/5</span>
                       </div>
                     )}
                     
@@ -378,13 +378,13 @@ const MapComponent: React.FC<MapComponentProps> = ({
                     {socialHub && onViewDetails ? (
                       <button
                         onClick={() => onViewDetails(socialHub.id)}
-                        className="w-full bg-gradient-to-r from-blue-500 to-blue-600 text-white py-2.5 px-4 rounded-lg text-sm font-semibold hover:from-blue-600 hover:to-blue-700 transition-all duration-200 shadow-md hover:shadow-lg transform hover:scale-[1.02] active:scale-[0.98]"
+                        className="w-full bg-gradient-to-r from-blue-500 to-blue-600 text-white py-1 px-2 rounded text-[10px] font-semibold hover:from-blue-600 hover:to-blue-700 transition-all duration-200"
                       >
                         {t('common.viewDetails')}
                       </button>
                     ) : (
                       <button 
-                        className="w-full bg-gradient-to-r from-blue-500 to-blue-600 text-white py-2.5 px-4 rounded-lg text-sm font-semibold hover:from-blue-600 hover:to-blue-700 transition-all duration-200 shadow-md hover:shadow-lg transform hover:scale-[1.02] active:scale-[0.98]"
+                        className="w-full bg-gradient-to-r from-blue-500 to-blue-600 text-white py-1 px-2 rounded text-[10px] font-semibold hover:from-blue-600 hover:to-blue-700 transition-all duration-200"
                       >
                         {t('common.viewDetails')}
                       </button>

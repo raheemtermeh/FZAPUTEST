@@ -18,6 +18,11 @@ export default function CartPage() {
   const [showSuccessModal, setShowSuccessModal] = useState(false)
   const [reservedEvent, setReservedEvent] = useState<any>(null)
   const [timeRemaining, setTimeRemaining] = useState<number>(0)
+  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'direct'>('direct')
+  const [walletBalance, setWalletBalance] = useState(state.auth.user?.balance || 0)
+  const [isLoadingBalance, setIsLoadingBalance] = useState(false)
+  const [showPaymentModal, setShowPaymentModal] = useState(false)
+  const [selectedCartItem, setSelectedCartItem] = useState<any>(null)
 
   const inProgressItems = cartItems.filter(item => item.status === 'in_progress')
   const pendingItems = cartItems.filter(item => item.status === 'pending')
@@ -97,6 +102,45 @@ export default function CartPage() {
     setTimeout(() => setShowConfirmation(false), 3000)
   }
 
+  // Initialize balance from user object
+  useEffect(() => {
+    if (state.auth.user?.balance !== undefined) {
+      setWalletBalance(state.auth.user.balance)
+    }
+  }, [state.auth.user?.balance])
+
+  // Fetch wallet balance when component mounts or user changes
+  useEffect(() => {
+    if (state.auth.user) {
+      fetchWalletBalance()
+    }
+  }, [state.auth.user])
+
+  const fetchWalletBalance = async () => {
+    if (!state.auth.user) return
+    
+    try {
+      setIsLoadingBalance(true)
+      const response = await apiClient.get<{ balance: number }>(
+        '/customers/wallet/balance/',
+        undefined,
+        { enabled: false }
+      )
+      if (response.balance !== undefined) {
+        setWalletBalance(response.balance)
+        // Update user balance in store
+        dispatch({
+          type: 'login',
+          customer: { ...state.auth.user, balance: response.balance }
+        })
+      }
+    } catch (err) {
+      console.error('Error fetching balance:', err)
+    } finally {
+      setIsLoadingBalance(false)
+    }
+  }
+
   const handleDirectReserve = async (cartItem: any) => {
     if (!state.auth.user) {
       // Store the current URL for redirect after login
@@ -104,6 +148,16 @@ export default function CartPage() {
       dispatch({ type: 'set_redirect_url', url: currentUrl })
       navigate('/login')
       return
+    }
+
+    const totalAmount = cartItem.event.price * cartItem.numberOfPeople
+
+    // Check wallet balance if wallet payment is selected
+    if (paymentMethod === 'wallet') {
+      if (walletBalance < totalAmount) {
+        alert(t('payment.insufficientBalance') || 'موجودی کیف پول کافی نیست')
+        return
+      }
     }
 
     setIsReserving(cartItem.id)
@@ -114,11 +168,23 @@ export default function CartPage() {
         event: cartItem.event.id,
         customer: state.auth.user.id,
         number_of_people: cartItem.numberOfPeople,
+        total_amount: totalAmount,
+        payment_method: paymentMethod,
         status: 'confirmed' as const,
         reservation_date: new Date().toISOString()
       }
       
       const newReservation = await apiClient.post('reservations/', reservationData)
+      
+      // Update wallet balance if paid by wallet
+      if (paymentMethod === 'wallet') {
+        const newBalance = walletBalance - totalAmount
+        setWalletBalance(newBalance)
+        dispatch({
+          type: 'login',
+          customer: { ...state.auth.user, balance: newBalance }
+        })
+      }
       
       // Remove from cart since it's now a confirmed reservation
       dispatch({
@@ -139,7 +205,12 @@ export default function CartPage() {
       setShowSuccessModal(true)
     } catch (error) {
       console.error('Failed to create reservation:', error)
-      alert(`Failed to create reservation: ${error instanceof Error ? error.message : 'Unknown error'}. Please try again.`)
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+      if (errorMessage.includes('Insufficient') || errorMessage.includes('balance')) {
+        alert(t('payment.insufficientBalance') || 'موجودی کیف پول کافی نیست')
+      } else {
+        alert(`${t('payment.reservationFailed') || 'رزرو ناموفق بود'}: ${errorMessage}`)
+      }
     } finally {
       setIsReserving(null)
     }
@@ -158,10 +229,26 @@ export default function CartPage() {
       return
     }
 
+    const allCartItems = [...inProgressItems, ...pendingItems]
+    const totalAmount = allCartItems.reduce((sum, item) => sum + item.totalPrice, 0)
+
+    // Check wallet balance if wallet payment is selected
+    if (paymentMethod === 'wallet') {
+      if (walletBalance < totalAmount) {
+        alert(t('payment.insufficientBalance') || 'موجودی کیف پول کافی نیست')
+        return
+      }
+    }
+
+    // Show payment method selection modal if not already selected
+    if (!paymentMethod) {
+      setShowPaymentModal(true)
+      return
+    }
+
     setIsReserving('bulk')
     
     try {
-      const allCartItems = [...inProgressItems, ...pendingItems]
       const confirmedReservations = []
       const errors = []
 
@@ -172,6 +259,8 @@ export default function CartPage() {
             event: cartItem.event.id,
             customer: state.auth.user.id,
             number_of_people: cartItem.numberOfPeople,
+            total_amount: cartItem.totalPrice,
+            payment_method: paymentMethod,
             status: 'confirmed' as const,
             reservation_date: new Date().toISOString()
           }
@@ -195,8 +284,24 @@ export default function CartPage() {
           })
         } catch (error) {
           console.error(`Failed to create reservation for ${cartItem.event.name}:`, error)
-          errors.push(`${cartItem.event.name}: ${error instanceof Error ? error.message : 'Unknown error'}`)
+          const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+          if (errorMessage.includes('Insufficient') || errorMessage.includes('balance')) {
+            errors.push(`${cartItem.event.name}: ${t('payment.insufficientBalance') || 'موجودی کیف پول کافی نیست'}`)
+          } else {
+            errors.push(`${cartItem.event.name}: ${errorMessage}`)
+          }
         }
+      }
+
+      // Update wallet balance if paid by wallet
+      if (paymentMethod === 'wallet' && confirmedReservations.length > 0) {
+        const totalPaid = confirmedReservations.reduce((sum, res) => sum + (res.total_amount || 0), 0)
+        const newBalance = walletBalance - totalPaid
+        setWalletBalance(newBalance)
+        dispatch({
+          type: 'login',
+          customer: { ...state.auth.user, balance: newBalance }
+        })
       }
 
       if (confirmedReservations.length > 0) {
@@ -205,11 +310,11 @@ export default function CartPage() {
       }
 
       if (errors.length > 0) {
-        alert(`Some reservations failed:\n${errors.join('\n')}`)
+        alert(`${t('payment.someReservationsFailed') || 'برخی از رزروها ناموفق بودند'}:\n${errors.join('\n')}`)
       }
     } catch (error) {
       console.error('Failed to create bulk reservations:', error)
-      alert(`Failed to create reservations: ${error instanceof Error ? error.message : 'Unknown error'}. Please try again.`)
+      alert(`${t('payment.reservationFailed') || 'رزرو ناموفق بود'}: ${error instanceof Error ? error.message : 'Unknown error'}`)
     } finally {
       setIsReserving(null)
     }
@@ -468,13 +573,67 @@ export default function CartPage() {
                 </div>
               </div>
 
+              {/* Payment Method Selection */}
+              {(inProgressItems.length > 0 || pendingItems.length > 0) && (
+                <div className="card p-4 md:p-6">
+                  <div className="space-y-4">
+                    <label className="block text-responsive-sm font-medium text-slate-300">
+                      {t('payment.selectPaymentMethod')}
+                    </label>
+                    <div className="grid grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMethod('wallet')}
+                        className={`p-4 rounded-xl border-2 transition-all ${
+                          paymentMethod === 'wallet'
+                            ? 'border-purple-500 bg-purple-500/20'
+                            : 'border-slate-700 bg-slate-800/40 hover:border-slate-600'
+                        }`}
+                      >
+                        <div className="flex flex-col items-center gap-2">
+                          <Icon name="wallet" className="w-6 h-6" />
+                          <span className="text-responsive-sm font-medium">{t('payment.wallet')}</span>
+                          {isLoadingBalance ? (
+                            <span className="text-xs text-slate-400">{t('common.loading')}</span>
+                          ) : (
+                            <span className="text-xs text-slate-400">
+                              {formatCurrency(walletBalance, language, t('common.currency'), 0)}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMethod('direct')}
+                        className={`p-4 rounded-xl border-2 transition-all ${
+                          paymentMethod === 'direct'
+                            ? 'border-purple-500 bg-purple-500/20'
+                            : 'border-slate-700 bg-slate-800/40 hover:border-slate-600'
+                        }`}
+                      >
+                        <div className="flex flex-col items-center gap-2">
+                          <Icon name="price" className="w-6 h-6" />
+                          <span className="text-responsive-sm font-medium">{t('payment.direct')}</span>
+                          <span className="text-xs text-slate-400">{t('payment.directDesc')}</span>
+                        </div>
+                      </button>
+                    </div>
+                    {paymentMethod === 'wallet' && walletBalance < cartTotal && (
+                      <div className="p-3 bg-red-500/20 border border-red-500/50 rounded-lg">
+                        <p className="text-xs text-red-300">{t('payment.insufficientBalance')}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Bulk Confirm Button */}
               {(inProgressItems.length > 0 || pendingItems.length > 0) && (
                 <div className="card p-4 md:p-6">
                   <div className="text-center space-y-4">
                     <button
                       onClick={handleBulkConfirmReservations}
-                      disabled={isReserving === 'bulk'}
+                      disabled={isReserving === 'bulk' || (paymentMethod === 'wallet' && walletBalance < cartTotal)}
                       className="btn-primary btn-lg w-full disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {isReserving === 'bulk' ? (

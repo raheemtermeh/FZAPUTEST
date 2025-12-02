@@ -65,22 +65,24 @@ export default function AppLayout() {
             />
           </div>
           
-          {/* Right side - Support and Login/Profile */}
+          {/* Right side - Wallet and Login/Profile */}
           <div className={`flex items-center gap-1 sm:gap-2 md:gap-3 ${isRTL ? 'flex-row-reverse' : ''}`}>
-            <NavLink 
-              to="/support" 
-              className="chip inline-flex items-center gap-1 text-xs sm:text-sm hover:scale-105 transition-transform"
-            >
-              <Icon name="phone" className="w-3 h-3 sm:w-4 sm:h-4"/> 
-              <span className="hidden xs:inline">{t('common.support')}</span>
-            </NavLink>
+            {state.auth.isLoggedIn && (
+              <NavLink 
+                to="/wallet" 
+                className="chip inline-flex items-center gap-1 text-xs sm:text-sm hover:scale-105 transition-transform"
+              >
+                <Icon name="wallet" className="w-3 h-3 sm:w-4 sm:h-4"/> 
+                <span className="hidden xs:inline">{t('wallet.wallet')}</span>
+              </NavLink>
+            )}
             {state.auth.isLoggedIn ? (
               <NavLink 
                 to="/profile" 
                 className="chip inline-flex items-center gap-1 text-xs sm:text-sm hover:scale-105 transition-transform"
               >
                 <Icon name="user" className="w-3 h-3 sm:w-4 sm:h-4"/> 
-                <span className="hidden xs:inline">{state.auth.user?.first_name || t('common.profile')}</span>
+                <span className="hidden xs:inline">{state.auth.user?.f_name || t('common.profile')}</span>
               </NavLink>
             ) : (
               <NavLink 

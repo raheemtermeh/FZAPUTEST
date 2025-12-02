@@ -1,5 +1,5 @@
 type Props = { 
-  name: 'calendar' | 'filter' | 'user' | 'home' | 'login' | 'star' | 'search' | 'ticket' | 'chevron-right' | 'chevron-left' | 'price' | 'clock' | 'map' | 'phone' | 'heart' | 'cart' | 'edit' | 'location' | 'fire' | 'trending' | 'advertisement' | 'close' | 'check' | 'arrow-right' | 'arrow-left' | 'minus' | 'plus' | 'coffee' | 'warning' | 'list' | 'grid' | 'play' | 'globe' | 'settings'; 
+  name: 'calendar' | 'filter' | 'user' | 'home' | 'login' | 'star' | 'search' | 'ticket' | 'chevron-right' | 'chevron-left' | 'price' | 'clock' | 'map' | 'phone' | 'heart' | 'cart' | 'edit' | 'location' | 'fire' | 'trending' | 'advertisement' | 'close' | 'check' | 'arrow-right' | 'arrow-left' | 'minus' | 'plus' | 'coffee' | 'warning' | 'list' | 'grid' | 'play' | 'globe' | 'settings' | 'wallet'; 
   className?: string 
 }
 
@@ -74,5 +74,7 @@ export default function Icon({ name, className = 'w-5 h-5' }: Props) {
       return (<svg {...common}><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>)
     case 'settings':
       return (<svg {...common}><circle cx="12" cy="12" r="3"/><path d="M12 1v6m0 6v6M5.64 5.64l4.24 4.24m4.24 4.24l4.24 4.24M1 12h6m6 0h6M5.64 18.36l4.24-4.24m4.24-4.24l4.24-4.24"/></svg>)
+    case 'wallet':
+      return (<svg {...common}><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><path d="M12 11h4"/></svg>)
   }
 }

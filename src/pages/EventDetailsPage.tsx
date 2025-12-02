@@ -8,7 +8,7 @@ import { useLanguage } from '../contexts/LanguageContext'
 import { formatPersianCurrency, formatPersianNumber, formatPersianTimeRange, formatNumber, formatCurrency, formatDate, formatTimeRange, formatTimeRange24 } from '../utils/persianNumbers'
 import { formatEventDate } from '../utils/solarHijriCalendar'
 import { handleImageErrorWithRetry } from '../utils/imageRetry'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { apiClient } from '../services/apiClient'
 
 // Helper function to format time range in 24-hour format
@@ -100,6 +100,13 @@ export default function EventDetailsPage() {
   const [isReserving, setIsReserving] = useState(false)
   const [showSuccessModal, setShowSuccessModal] = useState(false)
   const [showTicketPreview, setShowTicketPreview] = useState(false)
+  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'direct'>('direct')
+  const [walletBalance, setWalletBalance] = useState(state.auth.user?.balance || 0)
+  const [isLoadingBalance, setIsLoadingBalance] = useState(false)
+  
+  // Cache for wallet balance (30 seconds)
+  const walletBalanceCache = useRef<{ balance: number; timestamp: number } | null>(null)
+  const CACHE_DURATION = 30 * 1000 // 30 seconds in milliseconds
   const [activeTab, setActiveTab] = useState<'details' | 'photos'>('details')
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
   const [showFullScreenPhoto, setShowFullScreenPhoto] = useState(false)
@@ -200,6 +207,62 @@ export default function EventDetailsPage() {
     }
   }
 
+  // Initialize balance from user object
+  useEffect(() => {
+    if (state.auth.user?.balance !== undefined) {
+      setWalletBalance(state.auth.user.balance)
+    }
+  }, [state.auth.user?.balance])
+
+  // Fetch wallet balance when ticket preview opens
+  useEffect(() => {
+    if (showTicketPreview && state.auth.user) {
+      fetchWalletBalance()
+    }
+  }, [showTicketPreview, state.auth.user])
+
+  const fetchWalletBalance = async () => {
+    if (!state.auth.user) return
+    
+    // Check cache first
+    const now = Date.now()
+    if (walletBalanceCache.current && (now - walletBalanceCache.current.timestamp) < CACHE_DURATION) {
+      // Use cached balance
+      setWalletBalance(walletBalanceCache.current.balance)
+      return
+    }
+    
+    try {
+      setIsLoadingBalance(true)
+      const response = await apiClient.get<{ balance: number }>(
+        '/customers/wallet/balance/',
+        undefined,
+        { enabled: false }
+      )
+      if (response.balance !== undefined) {
+        // Update cache
+        walletBalanceCache.current = {
+          balance: response.balance,
+          timestamp: now
+        }
+        setWalletBalance(response.balance)
+        // Update user balance in store
+        dispatch({
+          type: 'login',
+          customer: { ...state.auth.user, balance: response.balance }
+        })
+      }
+    } catch (err) {
+      console.error('Error fetching balance:', err)
+      // If API fails and we have cached data, use it
+      if (walletBalanceCache.current) {
+        setWalletBalance(walletBalanceCache.current.balance)
+      }
+    } finally {
+      setIsLoadingBalance(false)
+    }
+  }
+
   const handleTicketPreview = () => {
     if (!state.auth.user) {
       // Store the current URL for redirect after login
@@ -220,6 +283,16 @@ export default function EventDetailsPage() {
       return
     }
 
+    const totalAmount = eventData.price * peopleCount
+
+    // Check wallet balance if wallet payment is selected
+    if (paymentMethod === 'wallet') {
+      if (walletBalance < totalAmount) {
+        alert(t('payment.insufficientBalance') || 'موجودی کیف پول کافی نیست')
+        return
+      }
+    }
+
     setIsReserving(true)
     
     try {
@@ -228,12 +301,23 @@ export default function EventDetailsPage() {
         event: eventData.id,
         customer: state.auth.user.id,
         number_of_people: peopleCount,
-        total_amount: eventData.price * peopleCount,
+        total_amount: totalAmount,
+        payment_method: paymentMethod,
         status: 'confirmed' as const,
         reservation_date: new Date().toISOString()
       }
       
       const newReservation = await apiClient.post('reservations/', reservationData)
+      
+      // Update wallet balance if paid by wallet
+      if (paymentMethod === 'wallet') {
+        const newBalance = walletBalance - totalAmount
+        setWalletBalance(newBalance)
+        dispatch({
+          type: 'login',
+          customer: { ...state.auth.user, balance: newBalance }
+        })
+      }
       
       // Update local state with confirmed status
       dispatch({
@@ -248,7 +332,12 @@ export default function EventDetailsPage() {
       setShowSuccessModal(true)
     } catch (error) {
       console.error('Failed to create reservation:', error)
-      alert(`Failed to create reservation: ${error instanceof Error ? error.message : 'Unknown error'}. Please try again.`)
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+      if (errorMessage.includes('Insufficient') || errorMessage.includes('balance')) {
+        alert(t('payment.insufficientBalance') || 'موجودی کیف پول کافی نیست')
+      } else {
+        alert(`${t('payment.reservationFailed') || 'رزرو ناموفق بود'}: ${errorMessage}`)
+      }
     } finally {
       setIsReserving(false)
     }
@@ -858,74 +947,125 @@ export default function EventDetailsPage() {
 
       {/* Ticket Preview Modal */}
       {showTicketPreview && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="card p-6 md:p-8 max-w-md w-full text-center space-y-6">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-r from-purple-500 to-teal-500 mx-auto grid place-items-center shadow-glow">
-              <Icon name="ticket" className="w-8 h-8 sm:w-10 sm:h-10 text-white" />
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="card p-4 sm:p-5 max-w-sm w-full text-center space-y-3 sm:space-y-4 my-auto">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-r from-purple-500 to-teal-500 mx-auto grid place-items-center shadow-glow">
+              <Icon name="ticket" className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
             </div>
             <div>
-              <h2 className="text-responsive-xl font-bold text-gradient mb-2">{t('pages.reservation.ticketPreview')}</h2>
-              <p className="text-responsive-sm text-slate-400">
+              <h2 className="text-lg sm:text-xl font-bold text-gradient mb-1">{t('pages.reservation.ticketPreview')}</h2>
+              <p className="text-xs sm:text-sm text-slate-400">
                 {t('pages.reservation.ticketPreviewDesc')}
               </p>
             </div>
             
             {/* Event Info */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between p-3 bg-slate-800/40 rounded-xl">
-                <span className="text-responsive-sm text-slate-400">{t('pages.reservation.event')}</span>
-                <span className="text-responsive-sm font-medium">{eventData.name}</span>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between p-2 sm:p-2.5 bg-slate-800/40 rounded-lg">
+                <span className="text-xs sm:text-sm text-slate-400">{t('pages.reservation.event')}</span>
+                <span className="text-xs sm:text-sm font-medium truncate ml-2">{eventData.name}</span>
               </div>
-              <div className="flex items-center justify-between p-3 bg-slate-800/40 rounded-xl">
-                <span className="text-responsive-sm text-slate-400">{t('pages.reservation.dateTime')}</span>
-                <span className="text-responsive-sm font-medium">
+              <div className="flex items-center justify-between p-2 sm:p-2.5 bg-slate-800/40 rounded-lg">
+                <span className="text-xs sm:text-sm text-slate-400">{t('pages.reservation.dateTime')}</span>
+                <span className="text-xs sm:text-sm font-medium text-right">
                   {new Date(eventData.start_time).toLocaleDateString(isRTL ? 'fa-IR' : 'en-US', { 
-                    weekday: 'long', 
-                    year: 'numeric', 
-                    month: 'long', 
+                    month: 'short', 
                     day: 'numeric' 
                   })} • {formatTimeRangeHelper(eventData.start_time, eventData.end_time, language)}
                 </span>
               </div>
-              <div className="flex items-center justify-between p-3 bg-slate-800/40 rounded-xl">
-                <span className="text-responsive-sm text-slate-400">{t('pages.reservation.venue')}</span>
-                <span className="text-responsive-sm font-medium">{eventData.social_hub.name}</span>
+              <div className="flex items-center justify-between p-2 sm:p-2.5 bg-slate-800/40 rounded-lg">
+                <span className="text-xs sm:text-sm text-slate-400">{t('pages.reservation.venue')}</span>
+                <span className="text-xs sm:text-sm font-medium truncate ml-2">{eventData.social_hub.name}</span>
               </div>
-              <div className="flex items-center justify-between p-3 bg-slate-800/40 rounded-xl">
-                <span className="text-responsive-sm text-slate-400">{t('pages.reservation.people')}</span>
-                <span className="text-responsive-sm font-medium">{formatNumber(peopleCount, language)}</span>
+              <div className="flex items-center justify-between p-2 sm:p-2.5 bg-slate-800/40 rounded-lg">
+                <span className="text-xs sm:text-sm text-slate-400">{t('pages.reservation.people')}</span>
+                <span className="text-xs sm:text-sm font-medium">{formatNumber(peopleCount, language)}</span>
               </div>
-              <div className="flex items-center justify-between p-3 bg-slate-800/40 rounded-xl">
-                <span className="text-responsive-sm text-slate-400">{t('pages.reservation.pricePerPerson')}</span>
-                <span className="text-responsive-sm font-medium">{formatCurrency(eventData.price, language, t('common.currency'))}</span>
+              <div className="flex items-center justify-between p-2 sm:p-2.5 bg-slate-800/40 rounded-lg">
+                <span className="text-xs sm:text-sm text-slate-400">{t('pages.reservation.pricePerPerson')}</span>
+                <span className="text-xs sm:text-sm font-medium">{formatCurrency(eventData.price, language, t('common.currency'))}</span>
               </div>
-              <div className="flex items-center justify-between p-3 bg-slate-800/40 rounded-xl border-t border-slate-700">
-                <span className="text-responsive-sm font-semibold text-slate-300">{t('pages.reservation.total')}</span>
-                <span className="text-responsive-lg font-bold text-green-400">{formatCurrency(eventData.price * peopleCount, language, t('common.currency'))}</span>
+              <div className="flex items-center justify-between p-2 sm:p-2.5 bg-slate-800/40 rounded-lg border-t border-slate-700">
+                <span className="text-xs sm:text-sm font-semibold text-slate-300">{t('pages.reservation.total')}</span>
+                <span className="text-sm sm:text-base font-bold text-green-400">{formatCurrency(eventData.price * peopleCount, language, t('common.currency'))}</span>
               </div>
             </div>
+
+            {/* Payment Method Selection */}
+            <div className="space-y-2">
+              <label className="block text-xs sm:text-sm font-medium text-slate-300">
+                {t('payment.selectPaymentMethod')}
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('wallet')}
+                  className={`p-2.5 sm:p-3 rounded-lg border-2 transition-all ${
+                    paymentMethod === 'wallet'
+                      ? 'border-purple-500 bg-purple-500/20'
+                      : 'border-slate-700 bg-slate-800/40 hover:border-slate-600'
+                  }`}
+                >
+                  <div className="flex flex-col items-center gap-1">
+                    <Icon name="wallet" className="w-5 h-5 sm:w-6 sm:h-6" />
+                    <span className="text-xs sm:text-sm font-medium">{t('payment.wallet')}</span>
+                    {isLoadingBalance ? (
+                      <span className="text-[10px] sm:text-xs text-slate-400">{t('common.loading')}</span>
+                    ) : (
+                      <span className="text-[10px] sm:text-xs text-slate-400">
+                        {formatCurrency(walletBalance, language, t('common.currency'), 0)}
+                      </span>
+                    )}
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('direct')}
+                  className={`p-2.5 sm:p-3 rounded-lg border-2 transition-all ${
+                    paymentMethod === 'direct'
+                      ? 'border-purple-500 bg-purple-500/20'
+                      : 'border-slate-700 bg-slate-800/40 hover:border-slate-600'
+                  }`}
+                >
+                  <div className="flex flex-col items-center gap-1">
+                    <Icon name="price" className="w-5 h-5 sm:w-6 sm:h-6" />
+                    <span className="text-xs sm:text-sm font-medium">{t('payment.direct')}</span>
+                    <span className="text-[10px] sm:text-xs text-slate-400">{t('payment.directDesc')}</span>
+                  </div>
+                </button>
+              </div>
+              {paymentMethod === 'wallet' && walletBalance < eventData.price * peopleCount && (
+                <div className="p-2 bg-red-500/20 border border-red-500/50 rounded-lg">
+                  <p className="text-[10px] sm:text-xs text-red-300">{t('payment.insufficientBalance')}</p>
+                </div>
+              )}
+            </div>
             
-            <div className="flex gap-3">
+            <div className="flex gap-2">
               <button 
-                onClick={() => setShowTicketPreview(false)}
-                className="btn-ghost flex-1"
+                onClick={() => {
+                  setShowTicketPreview(false)
+                  setPaymentMethod('direct')
+                }}
+                className="btn-ghost flex-1 text-xs sm:text-sm py-2"
               >
                 {t('common.cancel')}
               </button>
               <button 
                 onClick={handlePendingReservation}
-                className="btn-secondary flex-1 hover-scale shadow-glow"
+                className="btn-secondary flex-1 hover-scale shadow-glow text-xs sm:text-sm py-2"
               >
                 {t('pages.reservation.pendingReservation')}
               </button>
               <button 
                 onClick={handleDirectReserve}
-                disabled={isReserving}
-                className="btn-primary flex-1 hover-scale shadow-glow disabled:opacity-50 disabled:cursor-not-allowed"
+                disabled={isReserving || (paymentMethod === 'wallet' && walletBalance < eventData.price * peopleCount)}
+                className="btn-primary flex-1 hover-scale shadow-glow disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm py-2"
               >
                 {isReserving ? (
-                  <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                  <div className="flex items-center gap-1.5 justify-center">
+                    <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
                     <span>{t('common.processing')}</span>
                   </div>
                 ) : (

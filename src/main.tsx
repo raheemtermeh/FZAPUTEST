@@ -18,6 +18,7 @@ import MVPDemoPage from './pages/MVPDemoPage'
 import EventsPage from './pages/EventsPage'
 import MapPage from './pages/MapPage'
 import SupportPage from './pages/SupportPage'
+import WalletPage from './pages/WalletPage'
 import RootProvider from './ui/RootProvider'
 import { LanguageProvider } from './contexts/LanguageContext'
 import ErrorBoundary from './components/ErrorBoundary'
@@ -49,6 +50,7 @@ function AppWithProviders() {
         { path: 'profile', element: <ProfilePage />, errorElement: <ErrorBoundary /> },
         { path: 'reservations', element: <ReservationsPage />, errorElement: <ErrorBoundary /> },
         { path: 'support', element: <SupportPage />, errorElement: <ErrorBoundary /> },
+        { path: 'wallet', element: <WalletPage />, errorElement: <ErrorBoundary /> },
         { path: 'cart', element: <CartPage />, errorElement: <ErrorBoundary /> },
         // Catch-all route for unmatched paths
         { path: '*', element: <HomePage />, errorElement: <ErrorBoundary /> },

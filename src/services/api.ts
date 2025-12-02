@@ -63,6 +63,7 @@ export interface Customer {
   latitude?: number
   longitude?: number
   birthday?: string
+  iban?: string
   favorites: string[]
 }
 

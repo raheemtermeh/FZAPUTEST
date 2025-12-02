@@ -55,7 +55,8 @@ export default function ProfilePage() {
     email: '',
     address: '',
     birthday: '',
-    national_code: ''
+    national_code: '',
+    iban: ''
   })
 
   // Handle hash navigation to favorites tab
@@ -100,7 +101,8 @@ export default function ProfilePage() {
         email: state.auth.user?.email || '',
         address: state.auth.user?.address || '',
         birthday: state.auth.user?.birthday || '',
-        national_code: state.auth.user?.national_code ? state.auth.user.national_code.toString().padStart(10, '0') : ''
+        national_code: state.auth.user?.national_code ? state.auth.user.national_code.toString().padStart(10, '0') : '',
+        iban: state.auth.user?.iban || ''
       })
       setOriginalPhoneNumber(phoneNumber)
     }
@@ -124,6 +126,13 @@ export default function ProfilePage() {
     // Special handling for national code - only allow digits and limit to 10 digits
     if (name === 'national_code') {
       const digitsOnly = value.replace(/[^\d]/g, '').slice(0, 10)
+      setFormData(prev => ({
+        ...prev,
+        [name]: digitsOnly
+      }))
+    } else if (name === 'iban') {
+      // Special handling for IBAN - only allow digits and limit to 24 digits
+      const digitsOnly = value.replace(/[^\d]/g, '').slice(0, 24)
       setFormData(prev => ({
         ...prev,
         [name]: digitsOnly
@@ -219,6 +228,12 @@ export default function ProfilePage() {
       return
     }
 
+    // Validate IBAN if provided (must be exactly 24 digits)
+    if (formData.iban && formData.iban.length !== 24) {
+      alert(t('wallet.ibanMustBe24Digits') || 'شماره شبا باید دقیقاً ۲۴ رقم باشد')
+      return
+    }
+
     try {
       const profileData = {
         f_name: formData.f_name,
@@ -228,7 +243,8 @@ export default function ProfilePage() {
         address: formData.address || null,
         birthday: formData.birthday || null,
         national_code: formData.national_code || null,
-        mobile_number: formData.mobile_number
+        mobile_number: formData.mobile_number,
+        iban: formData.iban || null
       }
       
       console.log('ProfilePage: Saving profile data:', profileData)
@@ -245,7 +261,8 @@ export default function ProfilePage() {
       // Force reload the form data with the updated user data
       setFormData(prev => ({
         ...prev,
-        birthday: updatedUser.birthday || ''
+        birthday: updatedUser.birthday || '',
+        iban: updatedUser.iban || ''
       }))
       
       setIsEditing(false)
@@ -269,7 +286,8 @@ export default function ProfilePage() {
         email: state.auth.user?.email || '',
         address: state.auth.user?.address || '',
         birthday: state.auth.user?.birthday || '',
-        national_code: state.auth.user?.national_code ? state.auth.user.national_code.toString().padStart(10, '0') : ''
+        national_code: state.auth.user?.national_code ? state.auth.user.national_code.toString().padStart(10, '0') : '',
+        iban: state.auth.user?.iban || ''
       })
     }
     setIsEditing(false)
@@ -531,6 +549,36 @@ export default function ProfilePage() {
                   />
                 </div>
 
+                <div>
+                  <label className="block text-sm font-medium text-slate-300 mb-2">
+                    {t('wallet.iban')} <span className="text-slate-500 text-xs">({t('common.optional')})</span>
+                  </label>
+                  <div className="flex items-stretch" dir="ltr">
+                    <div className="bg-slate-700/50 border border-slate-600 border-r-0 rounded-l-lg px-3 py-2 text-slate-300 font-medium text-sm flex items-center justify-center min-w-[3rem] flex-shrink-0 select-none">
+                      IR
+                    </div>
+                    <input
+                      type="text"
+                      name="iban"
+                      inputMode="numeric"
+                      value={formData.iban}
+                      onChange={handleInputChange}
+                      className="w-full px-3 py-2 bg-slate-800/40 border border-slate-600 rounded-r-lg text-slate-100 focus:border-purple-500 focus:outline-none transition-colors"
+                      placeholder={t('wallet.enterIban') || 'Enter 24 digits'}
+                      maxLength={24}
+                      dir="ltr"
+                    />
+                  </div>
+                  <div className="text-xs text-slate-400 mt-1">
+                    {t('wallet.ibanFormat') || 'Format: 24 digits'}
+                  </div>
+                  {formData.iban && formData.iban.length !== 24 && (
+                    <div className="text-xs text-yellow-400 mt-1">
+                      {t('wallet.ibanMustBe24Digits') || 'IBAN must be exactly 24 digits'}
+                    </div>
+                  )}
+                </div>
+
                 <div className="flex flex-col sm:flex-row gap-3 pt-4">
                   <button
                     type="submit"
@@ -703,8 +751,8 @@ export default function ProfilePage() {
             </button>
           </div>
 
-          {/* Settings Button */}
-          <div className="mt-4">
+          {/* Settings and Support Buttons */}
+          <div className="mt-4 grid grid-cols-2 gap-3">
             <button 
               onClick={() => setShowSettingsModal(true)}
               className="btn-secondary w-full py-4 text-lg font-semibold"
@@ -712,6 +760,13 @@ export default function ProfilePage() {
               <Icon name="settings" className="w-5 h-5" />
               <span>{t('common.settings') || 'Settings'}</span>
             </button>
+            <NavLink
+              to="/support"
+              className="btn-secondary w-full py-4 text-lg font-semibold flex items-center justify-center gap-2"
+            >
+              <Icon name="phone" className="w-5 h-5" />
+              <span>{t('common.support') || 'Support'}</span>
+            </NavLink>
           </div>
 
           {/* Logout Button - Bottom of Page */}
@@ -1035,6 +1090,62 @@ export default function ProfilePage() {
                 </label>
                 <LanguageSwitcher />
               </div>
+              
+              {/* IBAN Section */}
+              <div>
+                <label className="block text-sm font-medium text-slate-300 mb-2">
+                  {t('wallet.iban') || 'IBAN'}
+                </label>
+                <div className="flex items-stretch mt-1" dir="ltr">
+                  <div className="bg-slate-700/50 border border-slate-600 border-r-0 rounded-l-lg px-3 py-2 text-slate-300 font-medium text-sm flex items-center justify-center min-w-[3rem] flex-shrink-0">
+                    IR
+                  </div>
+                  <input 
+                    type="text" 
+                    className="input-field w-full rounded-l-none border-l-0"
+                    value={formData.iban || ''}
+                    onChange={(e) => setFormData(prev => ({ ...prev, iban: e.target.value }))}
+                    placeholder={t('wallet.enterIban') || 'Enter IBAN'}
+                    dir="ltr"
+                  />
+                </div>
+                <div className="text-xs text-slate-400 mt-1">
+                  {t('wallet.ibanFormat') || 'Format: 24 digits'}
+                </div>
+                {state.auth.user?.iban && (
+                  <div className="text-xs text-green-400 mt-1">
+                    {t('wallet.currentIban') || 'Current IBAN'}: IR{state.auth.user.iban}
+                  </div>
+                )}
+              </div>
+            </div>
+            
+            <div className="flex gap-3">
+              <button 
+                onClick={() => setShowSettingsModal(false)}
+                className="btn-ghost flex-1"
+              >
+                {t('common.cancel')}
+              </button>
+              <button 
+                onClick={async () => {
+                  try {
+                    const updateData = {
+                      iban: formData.iban
+                    }
+                    const updated = await apiClient.patch(`customers/${state.auth.user?.id}/`, updateData)
+                    dispatch({ type: 'login', customer: updated })
+                    setShowSettingsModal(false)
+                    setShowSuccessMessage(true)
+                    setTimeout(() => setShowSuccessMessage(false), 3000)
+                  } catch (err) {
+                    console.error('Error updating IBAN:', err)
+                  }
+                }}
+                className="btn-primary flex-1"
+              >
+                {t('common.save')}
+              </button>
             </div>
           </div>
         </div>
