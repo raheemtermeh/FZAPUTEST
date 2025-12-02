@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useApi'
 import Icon from '../components/Icon'
 import BackButton from '../components/BackButton'
 import LanguageSwitcher from '../components/LanguageSwitcher'
+import ScrollToTop from '../components/ScrollToTop'
 import { useLanguage } from '../contexts/LanguageContext'
 import { toPersianNumbers, toEnglishNumbers } from '../utils/persianNumbers'
 import { getErrorMessage } from '../utils/errorTranslator'
@@ -170,6 +171,7 @@ export default function LoginPage() {
 
   return (
     <div className={`min-h-screen flex flex-col ${isRTL ? 'rtl' : 'ltr'}`}>
+      <ScrollToTop />
       {/* Header */}
       <div className="hero-gradient p-6 sm:p-8 text-center relative overflow-hidden">
         <div className="absolute top-4 left-4 z-20">

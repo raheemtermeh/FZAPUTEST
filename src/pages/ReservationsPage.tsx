@@ -100,6 +100,28 @@ export default function ReservationsPage() {
     }
   }
 
+  // Fetch wallet balance to update after refund
+  const fetchWalletBalance = async () => {
+    if (!state.auth.user) return
+    
+    try {
+      const response = await apiClient.get<{ balance: number }>(
+        '/customers/wallet/balance/',
+        undefined,
+        { enabled: false }
+      )
+      if (response.balance !== undefined) {
+        // Update user balance in store
+        dispatch({
+          type: 'login',
+          customer: { ...state.auth.user, balance: response.balance }
+        })
+      }
+    } catch (err) {
+      console.error('Error fetching balance:', err)
+    }
+  }
+
   if (!state.auth.user) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
@@ -294,6 +316,8 @@ export default function ReservationsPage() {
                                   } catch (refreshError) {
                                     console.error('Failed to refresh reservations:', refreshError)
                                   }
+                                  // Refresh wallet balance after cancellation (refund is processed)
+                                  await fetchWalletBalance()
                                 }
                                 alert(t('common.reservationCancelled'))
                                 if (selectedStatus === 'confirmed') {

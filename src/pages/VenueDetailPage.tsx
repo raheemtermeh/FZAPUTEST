@@ -14,8 +14,8 @@ import { useLanguage } from '../contexts/LanguageContext'
 import { formatPersianNumber, formatPersianCurrency, formatNumber, formatCurrency } from '../utils/persianNumbers'
 import { formatSolarHijriDate } from '../utils/solarHijriCalendar'
 import { toggleFavoriteWithBackend } from '../utils/favoriteUtils'
-import { handleImageErrorWithRetry } from '../utils/imageRetry'
-import { filterEventsWithOpenTicketSales, isTicketSalesClosed, shouldShowEventAsCompleted, shouldShowEventAsCancelled } from '../utils/eventStatusUpdater'
+import { handleImageErrorWithRetry, getDefaultVenueImage } from '../utils/imageRetry'
+import { filterEventsWithOpenTicketSales, isTicketSalesClosed, shouldShowEventAsCompleted, shouldShowEventAsCancelled, isEventSoldOut } from '../utils/eventStatusUpdater'
 
 export default function VenueDetailPage() {
   const { id } = useParams()
@@ -94,7 +94,7 @@ export default function VenueDetailPage() {
     
     // If no images, use placeholder
     if (images.length === 0) {
-      images.push('/placeholder-venue.jpg')
+      images.push(getDefaultVenueImage(hub?.id))
     }
     
     return images
@@ -316,9 +316,15 @@ export default function VenueDetailPage() {
       <div className="relative rounded-2xl overflow-hidden">
         <div className="relative">
           <img 
-            src={venueImages[selectedImageIndex]} 
+            src={venueImages[selectedImageIndex] || getDefaultVenueImage(hub?.id)} 
             alt={hub.name} 
-            className="w-full h-48 sm:h-56 md:h-64 lg:h-80 object-cover" 
+            className="w-full h-48 sm:h-56 md:h-64 lg:h-80 object-cover"
+            onError={(e) => {
+              const target = e.currentTarget;
+              if (!target.src.includes('placeholder-venue')) {
+                target.src = getDefaultVenueImage(hub?.id);
+              }
+            }}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent"/>
           
@@ -384,9 +390,15 @@ export default function VenueDetailPage() {
                   }`}
                 >
                   <img 
-                    src={image} 
+                    src={image || getDefaultVenueImage(hub?.id)} 
                     className="w-full h-full object-cover" 
-                    alt={`Venue image ${index + 1}`} 
+                    alt={`Venue image ${index + 1}`}
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.src.includes('placeholder-venue')) {
+                        target.src = getDefaultVenueImage(hub?.id);
+                      }
+                    }}
                   />
                 </button>
               ))}
@@ -442,7 +454,15 @@ export default function VenueDetailPage() {
                 
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                   {availableCategories.map(category => {
-                    const categoryEventsCount = hubEvents.filter(event => event.category?.id === category.id).length
+                    // Count only events with tickets available (not ended, not sold out)
+                    const categoryEventsCount = hubEvents.filter(event => {
+                      // Check if event belongs to this category
+                      if (event.category?.id !== category.id) {
+                        return false
+                      }
+                      // Check if tickets are available (not sold out and ticket sales not closed)
+                      return !isEventSoldOut(event) && !isTicketSalesClosed(event)
+                    }).length
                     const categoryData = getCategoryData(category.name)
                     return (
                       <button
@@ -584,16 +604,18 @@ export default function VenueDetailPage() {
                     onClick={() => openFullScreenPhoto(index)}
                     className="aspect-square rounded-lg overflow-hidden hover:scale-105 transition-transform duration-200"
                   >
-                    <img 
-                      src={image} 
-                      className="w-full h-full object-cover" 
-                      alt={`Venue photo ${index + 1}`}
-                      data-original-src={image}
-                      onError={(e) => {
-                        // Try 2 times, then hide image if still failing
-                        handleImageErrorWithRetry(e, 2, 500)
-                      }}
-                    />
+                  <img 
+                    src={image || getDefaultVenueImage(hub?.id)} 
+                    className="w-full h-full object-cover" 
+                    alt={`Venue photo ${index + 1}`}
+                    data-original-src={image || getDefaultVenueImage(hub?.id)}
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.src.includes('placeholder-venue')) {
+                        target.src = getDefaultVenueImage(hub?.id);
+                      }
+                    }}
+                  />
                   </button>
                 ))}
               </div>
@@ -804,14 +826,16 @@ export default function VenueDetailPage() {
             </>
           )}
           <img
-            src={venueImages[fullScreenImageIndex]}
+            src={venueImages[fullScreenImageIndex] || getDefaultVenueImage(hub?.id)}
             alt={`Venue photo ${fullScreenImageIndex + 1}`}
             onClick={(e) => e.stopPropagation()}
             className="max-w-[95vw] max-h-[85vh] object-contain rounded-xl shadow-2xl"
-            data-original-src={venueImages[fullScreenImageIndex]}
+            data-original-src={venueImages[fullScreenImageIndex] || getDefaultVenueImage(hub?.id)}
             onError={(e) => {
-              // Try 2 times, then hide image if still failing
-              handleImageErrorWithRetry(e, 2, 500)
+              const target = e.currentTarget;
+              if (!target.src.includes('placeholder-venue')) {
+                target.src = getDefaultVenueImage(hub?.id);
+              }
             }}
           />
         </div>

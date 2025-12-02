@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom'
 import { useStore } from '../state/apiStore'
 import Icon from '../components/Icon'
 import BackButton from '../components/BackButton'
+import ScrollToTop from '../components/ScrollToTop'
 
 export default function MVPDemoPage() {
   const { state, dispatch } = useStore()
@@ -85,6 +86,7 @@ export default function MVPDemoPage() {
 
   return (
     <div className="min-h-screen bg-slate-950">
+      <ScrollToTop />
       {/* Hero Section */}
       <div className="hero-gradient p-6 md:p-8 text-center relative">
         <div className="absolute top-4 left-4">

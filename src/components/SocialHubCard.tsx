@@ -1,10 +1,11 @@
 import { NavLink, useNavigate } from 'react-router-dom'
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { useStore } from '../state/apiStore'
 import { useLanguage } from '../contexts/LanguageContext'
 import { formatPersianNumber, formatNumber } from '../utils/persianNumbers'
 import { toggleFavoriteWithBackend } from '../utils/favoriteUtils'
-import { handleImageErrorWithRetry } from '../utils/imageRetry'
+import { handleImageErrorWithRetry, getDefaultVenueImage } from '../utils/imageRetry'
+import { isTicketSalesClosed, isEventSoldOut } from '../utils/eventStatusUpdater'
 import Icon from './Icon'
 import SignInPopup from './SignInPopup'
 import type { SocialHub } from '../services/api'
@@ -26,6 +27,23 @@ export default function SocialHubCard({ hub, variant = 'default' }: SocialHubCar
   }
   
   const isFavorite = state.favorites.includes(hub.id)
+
+  // Calculate count of events with tickets available (not ended, not sold out)
+  const eventsWithTicketsAvailable = useMemo(() => {
+    if (!state.events || !Array.isArray(state.events)) {
+      return 0
+    }
+    
+    return state.events.filter(event => {
+      // Check if event belongs to this venue
+      if (event.social_hub?.id !== hub.id) {
+        return false
+      }
+      
+      // Check if tickets are available (not sold out and ticket sales not closed)
+      return !isEventSoldOut(event) && !isTicketSalesClosed(event)
+    }).length
+  }, [state.events, hub.id])
 
   const handleToggleFavorite = async (e: React.MouseEvent) => {
     e.preventDefault()
@@ -63,13 +81,15 @@ export default function SocialHubCard({ hub, variant = 'default' }: SocialHubCar
         <div className="flex gap-3 sm:gap-4">
           <div className="relative flex-shrink-0">
             <img 
-              src={hub.image_url || hub.gallery_images?.[0] || '/placeholder-venue.jpg'} 
+              src={hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id)} 
               className="w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 lg:w-32 lg:h-32 object-cover rounded-lg transition-transform duration-200 group-hover:scale-105" 
               alt={hub.name}
-              data-original-src={hub.image_url || hub.gallery_images?.[0] || '/placeholder-venue.jpg'}
+              data-original-src={hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id)}
               onError={(e) => {
-                // Try 2 times, then hide image if still failing
-                handleImageErrorWithRetry(e, 2, 500)
+                const target = e.currentTarget;
+                if (!target.src.includes('placeholder-venue')) {
+                  target.src = getDefaultVenueImage(hub.id);
+                }
               }}
             />
             <button
@@ -101,7 +121,7 @@ export default function SocialHubCard({ hub, variant = 'default' }: SocialHubCar
 
             <div className="flex items-center justify-between pt-1 border-t border-slate-700/50">
               <span className="text-responsive-sm text-slate-300">
-                {formatNumber(hub.events_count, language)} {t('common.events')}
+                {formatNumber(eventsWithTicketsAvailable, language)} {t('common.events')}
               </span>
               <span className="text-responsive-sm text-green-400 font-medium">
                 {hub.owner.name}
@@ -129,10 +149,10 @@ export default function SocialHubCard({ hub, variant = 'default' }: SocialHubCar
       >
         <div className="relative">
           <img 
-            src={hub.image_url || hub.gallery_images?.[0] || '/placeholder-venue.jpg'} 
+            src={hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id)} 
             className="w-full h-48 sm:h-56 md:h-64 object-cover rounded-t-xl transition-transform duration-200 group-hover:scale-105" 
             alt={hub.name}
-            data-original-src={hub.image_url || hub.gallery_images?.[0] || '/placeholder-venue.jpg'}
+            data-original-src={hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id)}
             onError={(e) => {
               // Try 2 times, then hide image if still failing
               handleImageErrorWithRetry(e, 2, 500)
@@ -181,7 +201,7 @@ export default function SocialHubCard({ hub, variant = 'default' }: SocialHubCar
 
           <div className="flex items-center justify-between">
             <span className="text-responsive-sm text-slate-300">
-              {formatNumber(hub.events_count, language)} {t('common.eventsAvailable')}
+              {formatNumber(eventsWithTicketsAvailable, language)} {t('common.eventsAvailable')}
             </span>
             <div className="flex items-center gap-1 text-purple-400 text-sm font-medium">
               <span>{t('common.viewDetail')}</span>
@@ -209,13 +229,15 @@ export default function SocialHubCard({ hub, variant = 'default' }: SocialHubCar
     >
       <div className="relative">
         <img 
-          src={hub.image_url || hub.gallery_images?.[0] || '/placeholder-venue.jpg'} 
+          src={hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id)} 
           className="w-full h-40 sm:h-48 object-cover rounded-t-xl transition-transform duration-200 group-hover:scale-105" 
           alt={hub.name}
-          data-original-src={hub.image_url || hub.gallery_images?.[0] || '/placeholder-venue.jpg'}
+          data-original-src={hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id)}
           onError={(e) => {
-            // Try 2 times, then hide image if still failing
-            handleImageErrorWithRetry(e, 2, 500)
+            const target = e.currentTarget;
+            if (!target.src.includes('placeholder-venue')) {
+              target.src = getDefaultVenueImage(hub.id);
+            }
           }}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent rounded-t-xl" />
@@ -261,7 +283,7 @@ export default function SocialHubCard({ hub, variant = 'default' }: SocialHubCar
 
         <div className="flex items-center justify-between">
           <span className="text-responsive-sm text-slate-300">
-            {formatNumber(hub.events_count, language)} {t('common.events')}
+            {formatNumber(eventsWithTicketsAvailable, language)} {t('common.events')}
           </span>
           <div className="flex items-center gap-1 text-purple-400 text-sm font-medium">
             <span>{t('common.viewDetail')}</span>

@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Heart, MapPin, Star, Users, Calendar, Phone, Globe, Trash2, Search, Filter } from 'lucide-react';
+import { Heart, Star, Users, Calendar, Phone, Globe, Trash2, Search, Filter } from 'lucide-react';
 import { apiClient } from '../services/apiClient';
 import { API_CONFIG } from '../config/api';
+import { getDefaultVenueImage } from '../utils/imageRetry';
 
 interface SocialHub {
   id: string;
@@ -308,17 +309,17 @@ const FavoritesPage: React.FC<FavoritesPageProps> = ({ customerId, accessToken }
               >
                 {/* Image */}
                 <div className="relative mb-4">
-                  {hub.image_url ? (
-                    <img
-                      src={hub.image_url}
-                      alt={hub.name}
-                      className="w-full h-48 object-cover rounded-xl"
-                    />
-                  ) : (
-                    <div className="w-full h-48 bg-gradient-to-br from-pink-400 to-purple-600 rounded-xl flex items-center justify-center">
-                      <MapPin className="h-16 w-16 text-white" />
-                    </div>
-                  )}
+                  <img
+                    src={hub.image_url || getDefaultVenueImage(hub.id)}
+                    alt={hub.name}
+                    className="w-full h-48 object-cover rounded-xl"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.src.includes('placeholder-venue')) {
+                        target.src = getDefaultVenueImage(hub.id);
+                      }
+                    }}
+                  />
                   
                   {/* Favorite Button */}
                   <button
@@ -581,17 +582,17 @@ export default FavoritesPage;
               >
                 {/* Image */}
                 <div className="relative mb-4">
-                  {hub.image_url ? (
-                    <img
-                      src={hub.image_url}
-                      alt={hub.name}
-                      className="w-full h-48 object-cover rounded-xl"
-                    />
-                  ) : (
-                    <div className="w-full h-48 bg-gradient-to-br from-pink-400 to-purple-600 rounded-xl flex items-center justify-center">
-                      <MapPin className="h-16 w-16 text-white" />
-                    </div>
-                  )}
+                  <img
+                    src={hub.image_url || getDefaultVenueImage(hub.id)}
+                    alt={hub.name}
+                    className="w-full h-48 object-cover rounded-xl"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.src.includes('placeholder-venue')) {
+                        target.src = getDefaultVenueImage(hub.id);
+                      }
+                    }}
+                  />
                   
                   {/* Favorite Button */}
                   <button
@@ -854,17 +855,17 @@ export default FavoritesPage;
               >
                 {/* Image */}
                 <div className="relative mb-4">
-                  {hub.image_url ? (
-                    <img
-                      src={hub.image_url}
-                      alt={hub.name}
-                      className="w-full h-48 object-cover rounded-xl"
-                    />
-                  ) : (
-                    <div className="w-full h-48 bg-gradient-to-br from-pink-400 to-purple-600 rounded-xl flex items-center justify-center">
-                      <MapPin className="h-16 w-16 text-white" />
-                    </div>
-                  )}
+                  <img
+                    src={hub.image_url || getDefaultVenueImage(hub.id)}
+                    alt={hub.name}
+                    className="w-full h-48 object-cover rounded-xl"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.src.includes('placeholder-venue')) {
+                        target.src = getDefaultVenueImage(hub.id);
+                      }
+                    }}
+                  />
                   
                   {/* Favorite Button */}
                   <button
@@ -1127,17 +1128,17 @@ export default FavoritesPage;
               >
                 {/* Image */}
                 <div className="relative mb-4">
-                  {hub.image_url ? (
-                    <img
-                      src={hub.image_url}
-                      alt={hub.name}
-                      className="w-full h-48 object-cover rounded-xl"
-                    />
-                  ) : (
-                    <div className="w-full h-48 bg-gradient-to-br from-pink-400 to-purple-600 rounded-xl flex items-center justify-center">
-                      <MapPin className="h-16 w-16 text-white" />
-                    </div>
-                  )}
+                  <img
+                    src={hub.image_url || getDefaultVenueImage(hub.id)}
+                    alt={hub.name}
+                    className="w-full h-48 object-cover rounded-xl"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.src.includes('placeholder-venue')) {
+                        target.src = getDefaultVenueImage(hub.id);
+                      }
+                    }}
+                  />
                   
                   {/* Favorite Button */}
                   <button
@@ -1400,17 +1401,17 @@ export default FavoritesPage;
               >
                 {/* Image */}
                 <div className="relative mb-4">
-                  {hub.image_url ? (
-                    <img
-                      src={hub.image_url}
-                      alt={hub.name}
-                      className="w-full h-48 object-cover rounded-xl"
-                    />
-                  ) : (
-                    <div className="w-full h-48 bg-gradient-to-br from-pink-400 to-purple-600 rounded-xl flex items-center justify-center">
-                      <MapPin className="h-16 w-16 text-white" />
-                    </div>
-                  )}
+                  <img
+                    src={hub.image_url || getDefaultVenueImage(hub.id)}
+                    alt={hub.name}
+                    className="w-full h-48 object-cover rounded-xl"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.src.includes('placeholder-venue')) {
+                        target.src = getDefaultVenueImage(hub.id);
+                      }
+                    }}
+                  />
                   
                   {/* Favorite Button */}
                   <button
@@ -1673,17 +1674,17 @@ export default FavoritesPage;
               >
                 {/* Image */}
                 <div className="relative mb-4">
-                  {hub.image_url ? (
-                    <img
-                      src={hub.image_url}
-                      alt={hub.name}
-                      className="w-full h-48 object-cover rounded-xl"
-                    />
-                  ) : (
-                    <div className="w-full h-48 bg-gradient-to-br from-pink-400 to-purple-600 rounded-xl flex items-center justify-center">
-                      <MapPin className="h-16 w-16 text-white" />
-                    </div>
-                  )}
+                  <img
+                    src={hub.image_url || getDefaultVenueImage(hub.id)}
+                    alt={hub.name}
+                    className="w-full h-48 object-cover rounded-xl"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.src.includes('placeholder-venue')) {
+                        target.src = getDefaultVenueImage(hub.id);
+                      }
+                    }}
+                  />
                   
                   {/* Favorite Button */}
                   <button
@@ -1946,17 +1947,17 @@ export default FavoritesPage;
               >
                 {/* Image */}
                 <div className="relative mb-4">
-                  {hub.image_url ? (
-                    <img
-                      src={hub.image_url}
-                      alt={hub.name}
-                      className="w-full h-48 object-cover rounded-xl"
-                    />
-                  ) : (
-                    <div className="w-full h-48 bg-gradient-to-br from-pink-400 to-purple-600 rounded-xl flex items-center justify-center">
-                      <MapPin className="h-16 w-16 text-white" />
-                    </div>
-                  )}
+                  <img
+                    src={hub.image_url || getDefaultVenueImage(hub.id)}
+                    alt={hub.name}
+                    className="w-full h-48 object-cover rounded-xl"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.src.includes('placeholder-venue')) {
+                        target.src = getDefaultVenueImage(hub.id);
+                      }
+                    }}
+                  />
                   
                   {/* Favorite Button */}
                   <button

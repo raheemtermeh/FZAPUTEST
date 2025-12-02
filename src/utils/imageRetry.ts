@@ -3,6 +3,26 @@
  * Retries loading an image up to a specified number of times before giving up
  */
 
+/**
+ * Get a random default venue placeholder image
+ * @param seed - Optional seed for consistent selection (e.g., venue ID)
+ * @returns Path to one of the placeholder venue images
+ */
+export function getDefaultVenueImage(seed?: string | number): string {
+  const placeholders = ['/placeholder-venue-1.png', '/placeholder-venue-2.png']
+  
+  if (seed !== undefined) {
+    // Use seed for consistent selection based on venue ID
+    const num = typeof seed === 'string' 
+      ? seed.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
+      : seed
+    return placeholders[num % placeholders.length]
+  }
+  
+  // Random selection
+  return placeholders[Math.floor(Math.random() * placeholders.length)]
+}
+
 export interface ImageRetryOptions {
   maxRetries?: number
   retryDelay?: number
@@ -81,7 +101,7 @@ export function handleImageErrorWithRetry(
   const retryCount = parseInt(img.dataset.retryCount || '0')
   
   // If this is the placeholder and it's failing, or we've exceeded max retries
-  if (currentSrc.includes('placeholder-venue.jpg') || retryCount >= maxRetries) {
+  if (currentSrc.includes('placeholder-venue') || retryCount >= maxRetries) {
     // Max retries reached or placeholder failed, hide the image
     img.style.display = 'none'
     // Set to transparent pixel to maintain layout

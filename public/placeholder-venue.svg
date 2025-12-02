@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+  <defs>
+    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#7c3aed;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#14b8a6;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#grad)"/>
+  <g transform="translate(400, 250)">
+    <path d="M-80,-40 L80,-40 L80,40 L-80,40 Z" fill="white" opacity="0.3"/>
+    <path d="M-60,-20 L60,-20 L60,20 L-60,20 Z" fill="white" opacity="0.5"/>
+    <circle cx="0" cy="0" r="30" fill="white" opacity="0.7"/>
+    <path d="M-20,-10 L0,-30 L20,-10 M0,-30 L0,10" stroke="white" stroke-width="3" fill="none" opacity="0.9"/>
+  </g>
+  <text x="400" y="520" font-family="Arial, sans-serif" font-size="24" fill="white" text-anchor="middle" opacity="0.8">Venue Image</text>
+</svg>

@@ -5,6 +5,7 @@ import Icon from '../components/Icon'
 import { useLanguage } from '../contexts/LanguageContext'
 import { formatPersianCurrency, formatPersianNumber, toPersianNumbers, formatCountdown, formatCurrency } from '../utils/persianNumbers'
 import { apiClient } from '../services/apiClient'
+import { getDefaultVenueImage } from '../utils/imageRetry'
 
 export default function CartPage() {
   const { state, dispatch } = useStore()
@@ -425,15 +426,17 @@ export default function CartPage() {
                       <div key={cartItem.id} className="card p-4 md:p-6 border-l-4 border-yellow-500">
                         <div className="flex items-start gap-4">
                           <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg bg-slate-800 flex-shrink-0 overflow-hidden">
-                            {cartItem.event.social_hub?.image_url ? (
-                              <img
-                                src={cartItem.event.social_hub.image_url}
-                                alt={cartItem.event.name}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center"></div>
-                            )}
+                            <img
+                              src={cartItem.event.social_hub?.image_url || getDefaultVenueImage(cartItem.event.social_hub?.id)}
+                              alt={cartItem.event.name}
+                              className="w-full h-full object-cover"
+                              onError={(e) => {
+                                const target = e.currentTarget;
+                                if (!target.src.includes('placeholder-venue')) {
+                                  target.src = getDefaultVenueImage(cartItem.event.social_hub?.id);
+                                }
+                              }}
+                            />
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-1">
@@ -485,15 +488,17 @@ export default function CartPage() {
                   <div key={cartItem.id} className="card p-4 md:p-6">
                     <div className="flex items-start gap-4">
                       <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg bg-slate-800 flex-shrink-0 overflow-hidden">
-                        {cartItem.event.social_hub?.image_url ? (
-                          <img
-                            src={cartItem.event.social_hub.image_url}
-                            alt={cartItem.event.name}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center"></div>
-                        )}
+                        <img
+                          src={cartItem.event.social_hub?.image_url || getDefaultVenueImage(cartItem.event.social_hub?.id)}
+                          alt={cartItem.event.name}
+                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            const target = e.currentTarget;
+                            if (!target.src.includes('placeholder-venue')) {
+                              target.src = getDefaultVenueImage(cartItem.event.social_hub?.id);
+                            }
+                          }}
+                        />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1">

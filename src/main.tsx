@@ -22,6 +22,7 @@ import WalletPage from './pages/WalletPage'
 import RootProvider from './ui/RootProvider'
 import { LanguageProvider } from './contexts/LanguageContext'
 import ErrorBoundary from './components/ErrorBoundary'
+import ScrollRestoration from './components/ScrollRestoration'
 
 // Create a wrapper component that includes all providers
 function AppWithProviders() {
@@ -30,6 +31,7 @@ function AppWithProviders() {
       path: '/',
       element: (
         <ErrorBoundary>
+          <ScrollRestoration />
           <LanguageProvider>
             <RootProvider>
               <AppLayout />
@@ -60,6 +62,7 @@ function AppWithProviders() {
       path: '/login',
       element: (
         <ErrorBoundary>
+          <ScrollRestoration />
           <LanguageProvider>
             <RootProvider>
               <LoginPage />
@@ -73,6 +76,7 @@ function AppWithProviders() {
       path: '/demo',
       element: (
         <ErrorBoundary>
+          <ScrollRestoration />
           <LanguageProvider>
             <RootProvider>
               <MVPDemoPage />
@@ -87,6 +91,7 @@ function AppWithProviders() {
       path: '*',
       element: (
         <ErrorBoundary>
+          <ScrollRestoration />
           <LanguageProvider>
             <RootProvider>
               <HomePage />

@@ -6,7 +6,7 @@ import { useLanguage } from '../contexts/LanguageContext'
 import { SocialHub } from '../services/api'
 import { formatPersianNumber } from '../utils/persianNumbers'
 import Icon from './Icon'
-import { handleImageErrorWithRetry } from '../utils/imageRetry'
+import { handleImageErrorWithRetry, getDefaultVenueImage } from '../utils/imageRetry'
 
 // Fix for default markers in react-leaflet with error handling
 try {
@@ -331,24 +331,20 @@ const MapComponent: React.FC<MapComponentProps> = ({
               <Popup>
                 <div className="p-0 min-w-[120px] max-w-[140px]">
                   {/* Image Header */}
-                  {socialHub && (socialHub.image_url || (socialHub as any).gallery_images?.[0]) ? (
-                    <div className="w-full h-16 overflow-hidden rounded-t-lg">
-                      <img
-                        src={socialHub.image_url || (socialHub as any).gallery_images?.[0] || '/placeholder-venue.jpg'}
-                        alt={venue.name}
-                        className="w-full h-full object-cover"
-                        data-original-src={socialHub.image_url || (socialHub as any).gallery_images?.[0] || '/placeholder-venue.jpg'}
-                        onError={(e) => {
-                          // Try 2 times, then hide image if still failing
-                          handleImageErrorWithRetry(e, 2, 500)
-                        }}
-                      />
-                    </div>
-                  ) : (
-                    <div className="w-full h-16 bg-gradient-to-br from-blue-500 to-purple-600 rounded-t-lg flex items-center justify-center">
-                      <Icon name="map-pin" className="w-5 h-5 text-white opacity-80" />
-                    </div>
-                  )}
+                  <div className="w-full h-16 overflow-hidden rounded-t-lg">
+                    <img
+                      src={socialHub?.image_url || (socialHub as any)?.gallery_images?.[0] || getDefaultVenueImage(venue.id)}
+                      alt={venue.name}
+                      className="w-full h-full object-cover"
+                      data-original-src={socialHub?.image_url || (socialHub as any)?.gallery_images?.[0] || getDefaultVenueImage(venue.id)}
+                      onError={(e) => {
+                        const target = e.currentTarget;
+                        if (!target.src.includes('placeholder-venue')) {
+                          target.src = getDefaultVenueImage(venue.id);
+                        }
+                      }}
+                    />
+                  </div>
                   
                   {/* Content */}
                   <div className="p-2 bg-white">

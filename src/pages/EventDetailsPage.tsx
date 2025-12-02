@@ -7,7 +7,7 @@ import MapComponent from '../components/MapComponent'
 import { useLanguage } from '../contexts/LanguageContext'
 import { formatPersianCurrency, formatPersianNumber, formatPersianTimeRange, formatNumber, formatCurrency, formatDate, formatTimeRange, formatTimeRange24 } from '../utils/persianNumbers'
 import { formatEventDate } from '../utils/solarHijriCalendar'
-import { handleImageErrorWithRetry } from '../utils/imageRetry'
+import { handleImageErrorWithRetry, getDefaultVenueImage } from '../utils/imageRetry'
 import { useState, useEffect, useRef } from 'react'
 import { apiClient } from '../services/apiClient'
 
@@ -207,6 +207,33 @@ export default function EventDetailsPage() {
     }
   }
 
+  // Restore peopleCount from localStorage when component mounts or event changes
+  useEffect(() => {
+    if (id && eventData) {
+      const savedTicketData = localStorage.getItem(`funzone_ticket_${id}`)
+      if (savedTicketData) {
+        try {
+          const ticketData = JSON.parse(savedTicketData)
+          if (ticketData.peopleCount && typeof ticketData.peopleCount === 'number') {
+            // Validate the restored count against event constraints
+            const minimumTickets = eventData.minimum_group_size || 1
+            const maxPeople = eventData.capacity - (eventData.total_reserved_people || 0)
+            const restoredCount = Math.max(
+              minimumTickets,
+              Math.min(maxPeople, ticketData.peopleCount)
+            )
+            setPeopleCount(restoredCount)
+            // Clear the saved data after restoring it
+            localStorage.removeItem(`funzone_ticket_${id}`)
+          }
+        } catch (error) {
+          console.error('Failed to restore ticket data:', error)
+          localStorage.removeItem(`funzone_ticket_${id}`)
+        }
+      }
+    }
+  }, [id, eventData])
+
   // Initialize balance from user object
   useEffect(() => {
     if (state.auth.user?.balance !== undefined) {
@@ -268,6 +295,10 @@ export default function EventDetailsPage() {
       // Store the current URL for redirect after login
       const currentUrl = `/event/${id}`
       dispatch({ type: 'set_redirect_url', url: currentUrl })
+      // Save peopleCount to localStorage so it can be restored after login
+      if (id) {
+        localStorage.setItem(`funzone_ticket_${id}`, JSON.stringify({ peopleCount }))
+      }
       navigate('/login')
       return
     }
@@ -279,6 +310,10 @@ export default function EventDetailsPage() {
       // Store the current URL for redirect after login
       const currentUrl = `/event/${id}`
       dispatch({ type: 'set_redirect_url', url: currentUrl })
+      // Save peopleCount to localStorage so it can be restored after login
+      if (id) {
+        localStorage.setItem(`funzone_ticket_${id}`, JSON.stringify({ peopleCount }))
+      }
       navigate('/login')
       return
     }
@@ -348,6 +383,10 @@ export default function EventDetailsPage() {
       // Store the current URL for redirect after login
       const currentUrl = `/event/${id}`
       dispatch({ type: 'set_redirect_url', url: currentUrl })
+      // Save peopleCount to localStorage so it can be restored after login
+      if (id) {
+        localStorage.setItem(`funzone_ticket_${id}`, JSON.stringify({ peopleCount }))
+      }
       navigate('/login')
       return
     }
@@ -607,10 +646,10 @@ export default function EventDetailsPage() {
         <div className="space-y-3">
           <div className="flex items-center gap-3">
             <img 
-              src={eventData.social_hub.image_url || eventData.social_hub.gallery_images?.[0] || '/placeholder-venue.jpg'} 
+              src={eventData.social_hub.image_url || eventData.social_hub.gallery_images?.[0] || getDefaultVenueImage(eventData.social_hub.id)} 
               className="w-12 h-12 rounded-lg object-cover" 
               alt={eventData.social_hub.name}
-              data-original-src={eventData.social_hub.image_url || eventData.social_hub.gallery_images?.[0] || '/placeholder-venue.jpg'}
+              data-original-src={eventData.social_hub.image_url || eventData.social_hub.gallery_images?.[0] || getDefaultVenueImage(eventData.social_hub.id)}
               onError={(e) => {
                 // Try 2 times, then hide image if still failing
                 handleImageErrorWithRetry(e, 2, 500)

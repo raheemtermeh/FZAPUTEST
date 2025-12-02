@@ -291,17 +291,23 @@ export default function WalletPage() {
                 <div className="flex items-center gap-3">
                   <div className={`w-10 h-10 rounded-lg grid place-items-center text-white ${
                     transaction.type === 'deposit' ? 'bg-green-500' :
-                    transaction.type === 'withdraw' ? 'bg-red-500' :
+                    transaction.type === 'withdraw' || transaction.type === 'booking_payment' ? 'bg-red-500' :
                     'bg-blue-500'
                   }`}>
                     {transaction.type === 'deposit' ? '➕' : 
-                     transaction.type === 'withdraw' ? '➖' : '💰'}
+                     transaction.type === 'withdraw' || transaction.type === 'booking_payment' ? '➖' : '💰'}
                   </div>
                   <div className="flex-1">
                     <div className="font-semibold text-responsive-sm">
-                      {language === 'fa' && transaction.description 
-                        ? toPersianNumbers(transaction.description) 
-                        : transaction.description || transaction.type}
+                      {(() => {
+                        let desc = transaction.description || transaction.type
+                        // Remove booking reference (رزرو ...) from refund descriptions
+                        if (transaction.type === 'refund' && desc) {
+                          desc = desc.replace(/\s*\(رزرو\s+[^)]+\)/g, '').trim()
+                          desc = desc.replace(/\s*\(Reservation\s+[^)]+\)/g, '').trim()
+                        }
+                        return language === 'fa' && desc ? toPersianNumbers(desc) : desc
+                      })()}
                     </div>
                     <div className="text-responsive-xs text-slate-400 mt-1">
                       {formatDate(transaction.created_at, language, {
@@ -317,11 +323,11 @@ export default function WalletPage() {
                 <div className="text-right">
                   <div className={`font-bold text-responsive-sm ${
                     transaction.type === 'deposit' ? 'text-green-400' :
-                    transaction.type === 'withdraw' ? 'text-red-400' :
+                    transaction.type === 'withdraw' || transaction.type === 'booking_payment' ? 'text-red-400' :
                     'text-blue-400'
                   }`}>
                     {transaction.type === 'deposit' ? '+' : 
-                     transaction.type === 'withdraw' ? '-' : '+'}
+                     transaction.type === 'withdraw' || transaction.type === 'booking_payment' ? '-' : '+'}
                     {formatCurrency(transaction.amount, language, t('common.currency') || 'تومان', 0)}
                   </div>
                   <div className={`text-responsive-xs ${
