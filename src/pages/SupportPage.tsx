@@ -400,6 +400,54 @@ export default function SupportPage() {
                   {t('pages.support.faq3.answer')}
                 </p>
               </div>
+              <div className="p-4 bg-slate-800/40 rounded-lg">
+                <h3 className="text-responsive-sm font-semibold text-slate-200 mb-2">
+                  {t('pages.support.faq4.question')}
+                </h3>
+                <p className="text-responsive-sm text-slate-400">
+                  {t('pages.support.faq4.answer')}
+                </p>
+              </div>
+              <div className="p-4 bg-slate-800/40 rounded-lg">
+                <h3 className="text-responsive-sm font-semibold text-slate-200 mb-2">
+                  {t('pages.support.faq5.question')}
+                </h3>
+                <p className="text-responsive-sm text-slate-400">
+                  {t('pages.support.faq5.answer')}
+                </p>
+              </div>
+              <div className="p-4 bg-slate-800/40 rounded-lg">
+                <h3 className="text-responsive-sm font-semibold text-slate-200 mb-2">
+                  {t('pages.support.faq6.question')}
+                </h3>
+                <p className="text-responsive-sm text-slate-400">
+                  {t('pages.support.faq6.answer')}
+                </p>
+              </div>
+              <div className="p-4 bg-slate-800/40 rounded-lg">
+                <h3 className="text-responsive-sm font-semibold text-slate-200 mb-2">
+                  {t('pages.support.faq7.question')}
+                </h3>
+                <p className="text-responsive-sm text-slate-400">
+                  {t('pages.support.faq7.answer')}
+                </p>
+              </div>
+              <div className="p-4 bg-slate-800/40 rounded-lg">
+                <h3 className="text-responsive-sm font-semibold text-slate-200 mb-2">
+                  {t('pages.support.faq8.question')}
+                </h3>
+                <p className="text-responsive-sm text-slate-400">
+                  {t('pages.support.faq8.answer')}
+                </p>
+              </div>
+              <div className="p-4 bg-slate-800/40 rounded-lg">
+                <h3 className="text-responsive-sm font-semibold text-slate-200 mb-2">
+                  {t('pages.support.faq9.question')}
+                </h3>
+                <p className="text-responsive-sm text-slate-400">
+                  {t('pages.support.faq9.answer')}
+                </p>
+              </div>
             </div>
           </div>
         </div>

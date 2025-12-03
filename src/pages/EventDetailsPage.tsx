@@ -712,25 +712,30 @@ export default function EventDetailsPage() {
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {eventData.social_hub.amenities.map((amenity: string, index: number) => {
                   const amenityMap: Record<string, { icon: string; name: string }> = {
-                    'wifi': { icon: 'globe', name: t('pages.venueDetail.amenityLabels.wifi') },
+                    // New amenities
                     'parking': { icon: 'location', name: t('pages.venueDetail.amenityLabels.parking') },
-                    'foodService': { icon: 'coffee', name: t('pages.venueDetail.amenityLabels.foodService') },
+                    'nearMetro': { icon: 'map-pin', name: t('pages.venueDetail.amenityLabels.nearMetro') },
+                    'groupWatching': { icon: 'users', name: t('pages.venueDetail.amenityLabels.groupWatching') },
+                    'restrooms': { icon: 'user', name: t('pages.venueDetail.amenityLabels.restrooms') },
                     'airConditioning': { icon: 'warning', name: t('pages.venueDetail.amenityLabels.airConditioning') },
+                    'wifi': { icon: 'globe', name: t('pages.venueDetail.amenityLabels.wifi') },
+                    'privateParking': { icon: 'location', name: t('pages.venueDetail.amenityLabels.privateParking') },
+                    'projector': { icon: 'play', name: t('pages.venueDetail.amenityLabels.projector') },
                     'tvScreens': { icon: 'play', name: t('pages.venueDetail.amenityLabels.tvScreens') },
+                    'soundSystem': { icon: 'warning', name: t('pages.venueDetail.amenityLabels.soundSystem') },
+                    'outdoorSpace': { icon: 'location', name: t('pages.venueDetail.amenityLabels.outdoorSpace') },
+                    'library': { icon: 'book', name: t('pages.venueDetail.amenityLabels.library') },
+                    // Old amenities (for backward compatibility)
+                    'foodService': { icon: 'coffee', name: t('pages.venueDetail.amenityLabels.foodService') },
                     'bar': { icon: 'heart', name: t('pages.venueDetail.amenityLabels.bar') },
                     'gamingEquipment': { icon: 'play', name: t('pages.venueDetail.amenityLabels.gamingEquipment') },
-                    'soundSystem': { icon: 'warning', name: t('pages.venueDetail.amenityLabels.soundSystem') },
-                    'projector': { icon: 'play', name: t('pages.venueDetail.amenityLabels.projector') },
                     'kitchen': { icon: 'coffee', name: t('pages.venueDetail.amenityLabels.kitchen') },
-                    'restrooms': { icon: 'user', name: t('pages.venueDetail.amenityLabels.restrooms') },
                     'security': { icon: 'warning', name: t('pages.venueDetail.amenityLabels.security') },
-                    'outdoorSpace': { icon: 'location', name: t('pages.venueDetail.amenityLabels.outdoorSpace') },
                     'privateRooms': { icon: 'home', name: t('pages.venueDetail.amenityLabels.privateRooms') },
                     'wheelchairAccessible': { icon: 'user', name: t('pages.venueDetail.amenityLabels.wheelchairAccessible') },
                     'petFriendly': { icon: 'heart', name: t('pages.venueDetail.amenityLabels.petFriendly') },
                     'access24_7': { icon: 'clock', name: t('pages.venueDetail.amenityLabels.access24_7') },
                     'lockerStorage': { icon: 'cart', name: t('pages.venueDetail.amenityLabels.lockerStorage') },
-                    'library': { icon: 'book', name: t('pages.venueDetail.amenityLabels.library') },
                     'smokingArea': { icon: 'smoking', name: t('pages.venueDetail.amenityLabels.smokingArea') }
                   }
                   
@@ -758,6 +763,34 @@ export default function EventDetailsPage() {
               // Map common requirement strings to translation keys
               const getRequirementTranslation = (req: string) => {
                 const requirementMap: Record<string, string> = {
+                  // New requirements
+                  'generalRulesRequired': t('pages.eventRequirements.generalRulesRequired'),
+                  'smokingAllowedWithRestrictions': t('pages.eventRequirements.smokingAllowedWithRestrictions'),
+                  'smokingProhibited': t('pages.eventRequirements.smokingProhibited'),
+                  'alcoholDrugsProhibited': t('pages.eventRequirements.alcoholDrugsProhibited'),
+                  'intoxicatedNotAllowed': t('pages.eventRequirements.intoxicatedNotAllowed'),
+                  'publicEvent': t('pages.eventRequirements.publicEvent'),
+                  'menOnly': t('pages.eventRequirements.menOnly'),
+                  'womenOnly': t('pages.eventRequirements.womenOnly'),
+                  'familyOnly': t('pages.eventRequirements.familyOnly'),
+                  'minAge13': t('pages.eventRequirements.minAge13'),
+                  'minAge15': t('pages.eventRequirements.minAge15'),
+                  'minAge18': t('pages.eventRequirements.minAge18'),
+                  'allAges': t('pages.eventRequirements.allAges'),
+                  'menuOrderRequired': t('pages.eventRequirements.menuOrderRequired'),
+                  'reservationCodeRequired': t('pages.eventRequirements.reservationCodeRequired'),
+                  'arrive15MinEarly': t('pages.eventRequirements.arrive15MinEarly'),
+                  'noLateEntry': t('pages.eventRequirements.noLateEntry'),
+                  'capacityLimited': t('pages.eventRequirements.capacityLimited'),
+                  'cancellationPolicy': t('pages.eventRequirements.cancellationPolicy'),
+                  'gameManagementResponsibility': t('pages.eventRequirements.gameManagementResponsibility'),
+                  'noBettingOrCheating': t('pages.eventRequirements.noBettingOrCheating'),
+                  'photoVideoWithPermission': t('pages.eventRequirements.photoVideoWithPermission'),
+                  'silenceOrOrderRequired': t('pages.eventRequirements.silenceOrOrderRequired'),
+                  'organizerCancellationRights': t('pages.eventRequirements.organizerCancellationRights'),
+                  'guestBehaviorResponsibility': t('pages.eventRequirements.guestBehaviorResponsibility'),
+                  'additionalRulesInDescription': t('pages.eventRequirements.additionalRulesInDescription'),
+                  // Old requirements (for backward compatibility)
                   'gamingSkills': t('pages.eventRequirements.gamingSkills'),
                   'registrationRequired': t('pages.eventRequirements.registrationRequired'),
                   'beginnerFriendly': t('pages.eventRequirements.beginnerFriendly'),
@@ -768,31 +801,7 @@ export default function EventDetailsPage() {
                   'teamRegistration': t('pages.eventRequirements.teamRegistration'),
                   'soloParticipation': t('pages.eventRequirements.soloParticipation'),
                   'menuPurchaseRequired': t('pages.eventRequirements.menuPurchaseRequired'),
-                  'idRequired': t('pages.eventRequirements.idRequired'),
-                  // English fallbacks
-                  'Gaming Skills Required': t('pages.eventRequirements.gamingSkills'),
-                  'Registration Required': t('pages.eventRequirements.registrationRequired'),
-                  'Beginner Friendly': t('pages.eventRequirements.beginnerFriendly'),
-                  'Reservation Recommended': t('pages.eventRequirements.reservationRecommended'),
-                  'Membership Required': t('pages.eventRequirements.membershipRequired'),
-                  'Age Restriction': t('pages.eventRequirements.ageRestriction'),
-                  'Equipment Provided': t('pages.eventRequirements.equipmentProvided'),
-                  'Team Registration': t('pages.eventRequirements.teamRegistration'),
-                  'Solo Participation': t('pages.eventRequirements.soloParticipation'),
-                  'Menu Purchase Required': t('pages.eventRequirements.menuPurchaseRequired'),
-                  'ID Required': t('pages.eventRequirements.idRequired'),
-                  // Persian fallbacks
-                  'مهارت‌های بازی مورد نیاز': t('pages.eventRequirements.gamingSkills'),
-                  'ثبت‌نام الزامی': t('pages.eventRequirements.registrationRequired'),
-                  'مناسب برای مبتدیان': t('pages.eventRequirements.beginnerFriendly'),
-                  'رزرو توصیه می‌شود': t('pages.eventRequirements.reservationRecommended'),
-                  'عضویت الزامی است': t('pages.eventRequirements.membershipRequired'),
-                  'محدودیت سنی': t('pages.eventRequirements.ageRestriction'),
-                  'تجهیزات ارائه می‌شود': t('pages.eventRequirements.equipmentProvided'),
-                  'ثبت‌نام تیمی': t('pages.eventRequirements.teamRegistration'),
-                  'شرکت انفرادی': t('pages.eventRequirements.soloParticipation'),
-                  'خرید از منو الزامی است': t('pages.eventRequirements.menuPurchaseRequired'),
-                  'ارائه کارت شناسایی الزامی است': t('pages.eventRequirements.idRequired')
+                  'idRequired': t('pages.eventRequirements.idRequired')
                 }
                 
                 return requirementMap[req] || req

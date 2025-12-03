@@ -16,7 +16,7 @@ import { isTicketSalesClosed, shouldShowEventAsCompleted, shouldShowEventAsCance
 
 export default function ProfilePage() {
   const { state, dispatch } = useStore()
-  const { t, isRTL, language } = useLanguage()
+  const { t, isRTL, language, setLanguage } = useLanguage()
   const navigate = useNavigate()
   const userReservations = useUserReservations()
   const { enrichedReservations } = useEnrichedReservations()
@@ -56,8 +56,11 @@ export default function ProfilePage() {
     address: '',
     birthday: '',
     national_code: '',
-    iban: ''
+    iban: '',
+    avatar: ''
   })
+  const [showAvatarSelector, setShowAvatarSelector] = useState(false)
+  const availableAvatars = ['avatar1.jpg', 'avatar2.jpg', 'avatar3.jpg', 'avatar4.jpg']
 
   // Handle hash navigation to favorites tab
   useEffect(() => {
@@ -102,7 +105,8 @@ export default function ProfilePage() {
         address: state.auth.user?.address || '',
         birthday: state.auth.user?.birthday || '',
         national_code: state.auth.user?.national_code ? state.auth.user.national_code.toString().padStart(10, '0') : '',
-        iban: state.auth.user?.iban || ''
+        iban: state.auth.user?.iban || '',
+        avatar: state.auth.user?.avatar || ''
       })
       setOriginalPhoneNumber(phoneNumber)
     }
@@ -244,7 +248,8 @@ export default function ProfilePage() {
         birthday: formData.birthday || null,
         national_code: formData.national_code || null,
         mobile_number: formData.mobile_number,
-        iban: formData.iban || null
+        iban: formData.iban || null,
+        avatar: formData.avatar && formData.avatar.trim() ? formData.avatar.trim() : null
       }
       
       console.log('ProfilePage: Saving profile data:', profileData)
@@ -262,7 +267,8 @@ export default function ProfilePage() {
       setFormData(prev => ({
         ...prev,
         birthday: updatedUser.birthday || '',
-        iban: updatedUser.iban || ''
+        iban: updatedUser.iban || '',
+        avatar: updatedUser.avatar || ''
       }))
       
       setIsEditing(false)
@@ -287,7 +293,8 @@ export default function ProfilePage() {
         address: state.auth.user?.address || '',
         birthday: state.auth.user?.birthday || '',
         national_code: state.auth.user?.national_code ? state.auth.user.national_code.toString().padStart(10, '0') : '',
-        iban: state.auth.user?.iban || ''
+        iban: state.auth.user?.iban || '',
+        avatar: state.auth.user?.avatar || ''
       })
     }
     setIsEditing(false)
@@ -407,10 +414,30 @@ export default function ProfilePage() {
           {/* Profile Header */}
           <div className="card p-4 sm:p-6 md:p-8">
             <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6">
-              <div className="w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-full bg-gradient-to-r from-purple-500 to-teal-500 flex items-center justify-center shadow-glow flex-shrink-0">
-                <span className="text-white text-2xl sm:text-3xl md:text-4xl font-bold">
-                  {user.f_name?.[0]?.toUpperCase() || 'U'}
-                </span>
+              <div className="relative w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-full bg-gradient-to-r from-purple-500 to-teal-500 flex items-center justify-center shadow-glow flex-shrink-0 overflow-hidden">
+                {user.avatar ? (
+                  <img 
+                    src={`/avatars/${user.avatar}`} 
+                    alt="Profile" 
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      // Fallback to initial if image fails to load
+                      const target = e.target as HTMLImageElement
+                      target.style.display = 'none'
+                      const parent = target.parentElement
+                      if (parent) {
+                        const fallback = document.createElement('span')
+                        fallback.className = 'text-white text-2xl sm:text-3xl md:text-4xl font-bold'
+                        fallback.textContent = user.f_name?.[0]?.toUpperCase() || 'U'
+                        parent.appendChild(fallback)
+                      }
+                    }}
+                  />
+                ) : (
+                  <span className="text-white text-2xl sm:text-3xl md:text-4xl font-bold">
+                    {user.f_name?.[0]?.toUpperCase() || 'U'}
+                  </span>
+                )}
               </div>
               <div className="flex-1 text-center sm:text-left w-full">
                 <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-gradient">{user.f_name ? `${user.f_name} ${user.l_name || ''}`.trim() : t('common.user')}</h2>
@@ -434,6 +461,64 @@ export default function ProfilePage() {
             <div className="card p-4 sm:p-6 md:p-8">
               <h3 className="text-lg sm:text-xl font-bold text-gradient mb-4 sm:mb-6">{t('common.editProfile')}</h3>
               <form className="space-y-4 sm:space-y-6" onSubmit={(e) => { e.preventDefault(); handleSave(); }}>
+                {/* Avatar Selection */}
+                <div>
+                  <label className="block text-sm font-medium text-slate-300 mb-2">
+                    {t('common.profilePicture')}
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <div className="relative w-12 h-12 rounded-full bg-gradient-to-r from-purple-500 to-teal-500 flex items-center justify-center overflow-hidden flex-shrink-0">
+                      {formData.avatar ? (
+                        <img 
+                          src={`/avatars/${formData.avatar}`} 
+                          alt="Avatar" 
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-white text-lg font-bold">
+                          {formData.f_name?.[0]?.toUpperCase() || 'U'}
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowAvatarSelector(!showAvatarSelector)}
+                      className="btn-secondary text-xs px-3 py-1.5"
+                    >
+                      {t('common.changeAvatar')}
+                    </button>
+                  </div>
+                  {showAvatarSelector && (
+                    <div className="mt-3 grid grid-cols-3 gap-2 max-w-[180px]">
+                      {availableAvatars.map((avatar) => (
+                        <button
+                          key={avatar}
+                          type="button"
+                          onClick={() => {
+                            setFormData(prev => ({ ...prev, avatar }))
+                            setShowAvatarSelector(false)
+                          }}
+                          className={`relative w-full aspect-square rounded-md overflow-hidden border-2 transition-all ${
+                            formData.avatar === avatar 
+                              ? 'border-purple-500 ring-1 ring-purple-500/50' 
+                              : 'border-slate-600 hover:border-purple-400'
+                          }`}
+                        >
+                          <img 
+                            src={`/avatars/${avatar}`} 
+                            alt={avatar} 
+                            className="w-full h-full object-cover"
+                          />
+                          {formData.avatar === avatar && (
+                            <div className="absolute inset-0 bg-purple-500/20 flex items-center justify-center">
+                              <Icon name="check" className="w-4 h-4 text-white" />
+                            </div>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-slate-300 mb-2">
@@ -1070,81 +1155,89 @@ export default function ProfilePage() {
       {/* Settings Modal */}
       {showSettingsModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="glass-card p-6 max-w-md w-full space-y-6 animate-scale-in">
+          <div className="glass-card p-6 max-w-md w-full space-y-6 animate-scale-in relative">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-bold text-white">
                 {t('common.settings') || 'Settings'}
               </h3>
               <button
                 onClick={() => setShowSettingsModal(false)}
-                className="text-slate-400 hover:text-white transition-colors"
+                className="text-slate-400 hover:text-white transition-colors z-10 relative"
+                aria-label={t('common.close') || 'Close'}
               >
                 <Icon name="close" className="w-5 h-5" />
               </button>
             </div>
             
-            <div className="space-y-4">
+            <div className="space-y-6">
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-3">
+                <label className="block text-sm font-medium text-slate-300 mb-4">
                   {t('common.language') || 'Language'}
                 </label>
-                <LanguageSwitcher />
-              </div>
-              
-              {/* IBAN Section */}
-              <div>
-                <label className="block text-sm font-medium text-slate-300 mb-2">
-                  {t('wallet.iban') || 'IBAN'}
-                </label>
-                <div className="flex items-stretch mt-1" dir="ltr">
-                  <div className="bg-slate-700/50 border border-slate-600 border-r-0 rounded-l-lg px-3 py-2 text-slate-300 font-medium text-sm flex items-center justify-center min-w-[3rem] flex-shrink-0">
-                    IR
-                  </div>
-                  <input 
-                    type="text" 
-                    className="input-field w-full rounded-l-none border-l-0"
-                    value={formData.iban || ''}
-                    onChange={(e) => setFormData(prev => ({ ...prev, iban: e.target.value }))}
-                    placeholder={t('wallet.enterIban') || 'Enter IBAN'}
-                    dir="ltr"
-                  />
+                <div className="grid grid-cols-2 gap-3">
+                  {[
+                    { 
+                      code: 'en' as const, 
+                      name: 'English', 
+                      nativeName: 'English',
+                      flag: '🇺🇸'
+                    },
+                    { 
+                      code: 'fa' as const, 
+                      name: 'Persian', 
+                      nativeName: 'فارسی',
+                      flag: '🇮🇷'
+                    }
+                  ].map((lang) => (
+                    <button
+                      key={lang.code}
+                      onClick={() => {
+                        setLanguage(lang.code)
+                      }}
+                      className={`relative flex flex-col items-center gap-2 p-4 rounded-lg border-2 transition-all duration-200 ${
+                        language === lang.code
+                          ? 'border-purple-500 bg-purple-500/20 text-white shadow-lg shadow-purple-500/20'
+                          : 'border-slate-700 bg-slate-800/50 text-slate-300 hover:border-purple-400 hover:bg-slate-800 hover:text-white'
+                      }`}
+                    >
+                      {language === lang.code && (
+                        <div className="absolute top-2 right-2">
+                          <svg 
+                            className="w-5 h-5 text-purple-400" 
+                            fill="currentColor" 
+                            viewBox="0 0 20 20"
+                          >
+                            <path 
+                              fillRule="evenodd" 
+                              d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" 
+                              clipRule="evenodd" 
+                            />
+                          </svg>
+                        </div>
+                      )}
+                      <span 
+                        className="text-3xl"
+                        role="img" 
+                        aria-label={`${lang.nativeName} flag`}
+                      >
+                        {lang.flag}
+                      </span>
+                      <div className="text-center">
+                        <div className="font-semibold text-sm">{lang.nativeName}</div>
+                        <div className="text-xs text-slate-400 mt-0.5">{lang.name}</div>
+                      </div>
+                    </button>
+                  ))}
                 </div>
-                <div className="text-xs text-slate-400 mt-1">
-                  {t('wallet.ibanFormat') || 'Format: 24 digits'}
-                </div>
-                {state.auth.user?.iban && (
-                  <div className="text-xs text-green-400 mt-1">
-                    {t('wallet.currentIban') || 'Current IBAN'}: IR{state.auth.user.iban}
-                  </div>
-                )}
               </div>
             </div>
             
-            <div className="flex gap-3">
+            <div className="flex gap-3 pt-4 border-t border-slate-700">
               <button 
                 onClick={() => setShowSettingsModal(false)}
-                className="btn-ghost flex-1"
-              >
-                {t('common.cancel')}
-              </button>
-              <button 
-                onClick={async () => {
-                  try {
-                    const updateData = {
-                      iban: formData.iban
-                    }
-                    const updated = await apiClient.patch(`customers/${state.auth.user?.id}/`, updateData)
-                    dispatch({ type: 'login', customer: updated })
-                    setShowSettingsModal(false)
-                    setShowSuccessMessage(true)
-                    setTimeout(() => setShowSuccessMessage(false), 3000)
-                  } catch (err) {
-                    console.error('Error updating IBAN:', err)
-                  }
-                }}
                 className="btn-primary flex-1"
               >
-                {t('common.save')}
+                {t('common.close')}
               </button>
             </div>
           </div>

@@ -198,12 +198,32 @@ export default function ReviewsList({ eventId, socialHubId }: ReviewsListProps) 
                   : review.customer?.username || t('pages.reviews.anonymous')
                 
                 return (
-                  <div key={review.id} className="card p-4 md:p-6">
+                    <div key={review.id} className="card p-4 md:p-6">
                     <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-full bg-gradient-to-r from-purple-500 to-teal-500 flex items-center justify-center flex-shrink-0">
-                        <span className="text-white text-sm font-semibold">
-                          {fullName[0]?.toUpperCase() || 'U'}
-                        </span>
+                      <div className="relative w-10 h-10 rounded-full bg-gradient-to-r from-purple-500 to-teal-500 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                        {review.customer?.avatar ? (
+                          <img 
+                            src={`/avatars/${review.customer.avatar}`} 
+                            alt={fullName} 
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              // Fallback to initial if image fails to load
+                              const target = e.target as HTMLImageElement
+                              target.style.display = 'none'
+                              const parent = target.parentElement
+                              if (parent) {
+                                const fallback = document.createElement('span')
+                                fallback.className = 'text-white text-sm font-semibold'
+                                fallback.textContent = fullName[0]?.toUpperCase() || 'U'
+                                parent.appendChild(fallback)
+                              }
+                            }}
+                          />
+                        ) : (
+                          <span className="text-white text-sm font-semibold">
+                            {fullName[0]?.toUpperCase() || 'U'}
+                          </span>
+                        )}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-2">
@@ -260,6 +280,30 @@ export default function ReviewsList({ eventId, socialHubId }: ReviewsListProps) 
                               return (
                                 <div key={reply.id} className="bg-slate-700/50 p-3 rounded-lg ml-4">
                                   <div className="flex items-center gap-2 mb-2">
+                                    <div className="relative w-8 h-8 rounded-full bg-gradient-to-r from-purple-500 to-teal-500 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                                      {reply.customer?.avatar ? (
+                                        <img 
+                                          src={`/avatars/${reply.customer.avatar}`} 
+                                          alt={replyFullName} 
+                                          className="w-full h-full object-cover"
+                                          onError={(e) => {
+                                            const target = e.target as HTMLImageElement
+                                            target.style.display = 'none'
+                                            const parent = target.parentElement
+                                            if (parent) {
+                                              const fallback = document.createElement('span')
+                                              fallback.className = 'text-white text-xs font-semibold'
+                                              fallback.textContent = replyFullName[0]?.toUpperCase() || 'O'
+                                              parent.appendChild(fallback)
+                                            }
+                                          }}
+                                        />
+                                      ) : (
+                                        <span className="text-white text-xs font-semibold">
+                                          {replyFullName[0]?.toUpperCase() || 'O'}
+                                        </span>
+                                      )}
+                                    </div>
                                     <span className="text-responsive-xs font-medium text-purple-400">
                                       {replyFullName}
                                     </span>
@@ -289,10 +333,29 @@ export default function ReviewsList({ eventId, socialHubId }: ReviewsListProps) 
               reviews.map((review) => (
                 <div key={review.id} className="card p-4 md:p-6">
                   <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-full bg-gradient-to-r from-purple-500 to-teal-500 flex items-center justify-center flex-shrink-0">
-                      <span className="text-white text-sm font-semibold">
-                        {review.customer?.username?.[0]?.toUpperCase() || 'U'}
-                      </span>
+                    <div className="relative w-10 h-10 rounded-full bg-gradient-to-r from-purple-500 to-teal-500 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                      {review.customer?.avatar ? (
+                        <img 
+                          src={`/avatars/${review.customer.avatar}`} 
+                          alt={review.customer?.username || 'User'} 
+                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            const target = e.target as HTMLImageElement
+                            target.style.display = 'none'
+                            const parent = target.parentElement
+                            if (parent) {
+                              const fallback = document.createElement('span')
+                              fallback.className = 'text-white text-sm font-semibold'
+                              fallback.textContent = review.customer?.username?.[0]?.toUpperCase() || 'U'
+                              parent.appendChild(fallback)
+                            }
+                          }}
+                        />
+                      ) : (
+                        <span className="text-white text-sm font-semibold">
+                          {review.customer?.username?.[0]?.toUpperCase() || 'U'}
+                        </span>
+                      )}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-2">

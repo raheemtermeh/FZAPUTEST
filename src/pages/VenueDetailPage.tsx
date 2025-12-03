@@ -149,17 +149,22 @@ export default function VenueDetailPage() {
   // Map amenity keys to display data
   const getAmenityDisplayData = (amenityKey: string) => {
     const amenityMap: Record<string, { icon: string; name: string }> = {
-      'wifi': { icon: 'wifi', name: t('pages.venueDetail.amenityLabels.wifi') },
+      // New amenities
       'parking': { icon: 'car', name: t('pages.venueDetail.amenityLabels.parking') },
-      'foodService': { icon: 'coffee', name: t('pages.venueDetail.amenityLabels.foodService') },
-      'airConditioning': { icon: 'snowflake', name: t('pages.venueDetail.amenityLabels.airConditioning') },
-      'tvScreens': { icon: 'tv', name: t('pages.venueDetail.amenityLabels.tvScreens') },
-      'gamingEquipment': { icon: 'gamepad-2', name: t('pages.venueDetail.amenityLabels.gamingEquipment') },
-      'soundSystem': { icon: 'volume-2', name: t('pages.venueDetail.amenityLabels.soundSystem') },
-      'projector': { icon: 'monitor', name: t('pages.venueDetail.amenityLabels.projector') },
+      'nearMetro': { icon: 'map-pin', name: t('pages.venueDetail.amenityLabels.nearMetro') },
+      'groupWatching': { icon: 'users', name: t('pages.venueDetail.amenityLabels.groupWatching') },
       'restrooms': { icon: 'bath', name: t('pages.venueDetail.amenityLabels.restrooms') },
+      'airConditioning': { icon: 'snowflake', name: t('pages.venueDetail.amenityLabels.airConditioning') },
+      'wifi': { icon: 'wifi', name: t('pages.venueDetail.amenityLabels.wifi') },
+      'privateParking': { icon: 'car', name: t('pages.venueDetail.amenityLabels.privateParking') },
+      'projector': { icon: 'monitor', name: t('pages.venueDetail.amenityLabels.projector') },
+      'tvScreens': { icon: 'tv', name: t('pages.venueDetail.amenityLabels.tvScreens') },
+      'soundSystem': { icon: 'volume-2', name: t('pages.venueDetail.amenityLabels.soundSystem') },
       'outdoorSpace': { icon: 'tree-pine', name: t('pages.venueDetail.amenityLabels.outdoorSpace') },
       'library': { icon: 'book', name: t('pages.venueDetail.amenityLabels.library') },
+      // Old amenities (for backward compatibility)
+      'foodService': { icon: 'coffee', name: t('pages.venueDetail.amenityLabels.foodService') },
+      'gamingEquipment': { icon: 'gamepad-2', name: t('pages.venueDetail.amenityLabels.gamingEquipment') },
       'smokingArea': { icon: 'smoking', name: t('pages.venueDetail.amenityLabels.smokingArea') }
     }
     

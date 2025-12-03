@@ -251,6 +251,8 @@
     "manageYourAccountAndViewActivity": "Manage your account and view your activity",
     "pleaseSignInToViewProfile": "Please sign in to view your profile",
     "editProfile": "Edit Profile",
+    "profilePicture": "Profile Picture",
+    "changeAvatar": "Change Avatar",
     "pending": "Pending",
     "startExploringEventsAndMakeFirstReservation": "Start exploring events and make your first reservation",
     "noFavoritesYet": "No favorites yet",
@@ -306,6 +308,7 @@
     },
     "minimumRating": "Minimum Rating",
     "minimumCapacity": "Minimum Capacity",
+    "minimumTeamSize": "Minimum team count",
     "people": "people",
     "applyFilters": "Apply Filters",
     "minimumPrice": "Minimum Price",
@@ -444,16 +447,40 @@
       "startChat": "Start Chat",
       "faq": "Frequently Asked Questions",
       "faq1": {
-        "question": "How do I make a reservation?",
-        "answer": "You can make a reservation by browsing events and clicking the 'Reserve' button on any event you're interested in."
+        "question": "What is FunZone and what is it for?",
+        "answer": "FunZone is an app for finding, reserving, and participating in group entertainment; from Mafia games to watching football and various gatherings in cafes."
       },
       "faq2": {
-        "question": "Can I cancel my reservation?",
-        "answer": "Yes, you can cancel your reservation up to 24 hours before the event starts from your profile page."
+        "question": "How can I reserve an event?",
+        "answer": "It's very simple! Just open the app, select your favorite category, browse events, and finalize your reservation with a few clicks."
       },
       "faq3": {
-        "question": "How do I contact customer support?",
-        "answer": "You can contact us through phone, email, or live chat. All contact information is available on this page."
+        "question": "How is payment? Is it secure?",
+        "answer": "Yes, payments are processed through trusted banking gateways, and after payment, a receipt and confirmation will be displayed for you."
+      },
+      "faq4": {
+        "question": "What happens if I can't attend?",
+        "answer": "Depending on each host's policies, you can cancel your reservation up to a specified time before the start, and your payment will be refunded."
+      },
+      "faq5": {
+        "question": "How can I rate or leave a comment?",
+        "answer": "After each event, an option becomes available through which you can write about your experience and give a rating from 1 to 5 stars."
+      },
+      "faq6": {
+        "question": "Are my comments reviewed?",
+        "answer": "Yes, all comments are reviewed, and if they don't violate rules or public decency, they will be displayed."
+      },
+      "faq7": {
+        "question": "What should I do if I have a problem with the host or payment?",
+        "answer": "From the 'Support' section in the app, you can send a message or file a report; FunZone's support team will review it as soon as possible."
+      },
+      "faq8": {
+        "question": "In which cities is FunZone active?",
+        "answer": "Currently, the focus is on Tehran and several major cities, but anywhere in our beloved country Iran where internet infrastructure is available, you can reserve your event."
+      },
+      "faq9": {
+        "question": "Do events have age restrictions?",
+        "answer": "Yes, some events have specific age groups which are specified when making a reservation."
       },
       "viewDetails": "View Details",
       "addComment": "Add Comment",
@@ -539,25 +566,28 @@
       "amenities": "Amenities",
       "noAmenitiesAvailable": "No amenities information available",
       "amenityLabels": {
-        "wifi": "WiFi",
-        "parking": "Parking",
+        "parking": "Suitable parking",
+        "nearMetro": "Near metro station",
+        "groupWatching": "Suitable for group watching football or movies",
+        "restrooms": "Restrooms",
+        "airConditioning": "Suitable ventilation",
+        "wifi": "Free WiFi",
+        "privateParking": "Private parking",
+        "projector": "Video projector",
+        "tvScreens": "TV screens",
+        "soundSystem": "Suitable sound system",
+        "outdoorSpace": "Has outdoor space",
+        "library": "Has private library",
         "foodService": "Food Service",
-        "airConditioning": "Air Conditioning",
-        "tvScreens": "TV Screens",
         "bar": "Bar",
         "gamingEquipment": "Gaming Equipment",
-        "soundSystem": "Sound System",
-        "projector": "Projector",
         "kitchen": "Kitchen",
-        "restrooms": "Restrooms",
         "security": "Security",
-        "outdoorSpace": "Outdoor Space",
         "privateRooms": "Private Rooms",
         "wheelchairAccessible": "Wheelchair Accessible",
         "petFriendly": "Pet Friendly",
         "access24_7": "24/7 Access",
         "lockerStorage": "Locker Storage",
-        "library": "Library",
         "smokingArea": "Smoking Area"
       },
       "location": "Location",
@@ -662,9 +692,43 @@
       "title": "Event Requirements",
       "noRequirements": "No special requirements",
       "requirements": "Requirements",
+      "generalRulesRequired": "Compliance with general cafe rules and behavior is mandatory",
+      "smokingAllowedWithRestrictions": "Smoking indoors is allowed with restrictions",
+      "smokingProhibited": "Smoking indoors is prohibited",
+      "alcoholDrugsProhibited": "Consumption of alcoholic beverages or drugs is strictly prohibited",
+      "intoxicatedNotAllowed": "Presence of individuals in abnormal condition (intoxicated or disturbed) is not accepted",
+      "publicEvent": "Event is open to the public",
+      "menOnly": "Event is exclusively for men",
+      "womenOnly": "Event is exclusively for women",
+      "familyOnly": "Event is exclusively for families",
+      "minAge13": "Minimum age required to participate in the event is 13 years",
+      "minAge15": "Minimum age required to participate in the event is 15 years",
+      "minAge18": "Minimum age required to participate in the event is 18 years",
+      "allAges": "Suitable for all ages",
+      "menuOrderRequired": "Menu order is mandatory for each person",
+      "reservationCodeRequired": "Providing reservation code upon entry is mandatory",
+      "arrive15MinEarly": "Participants must arrive 15 minutes before the start of the game",
+      "noLateEntry": "Entry of new participants is not allowed after the event has started",
+      "capacityLimited": "Event capacity is limited and additional admission is not possible once capacity is full",
+      "cancellationPolicy": "If capacity is not met, the event will be cancelled and your payment will be refunded",
+      "gameManagementResponsibility": "Responsibility for game management (GM, host, facilitator) is on the organizer",
+      "noBettingOrCheating": "Betting, collusion, or cheating during the game is prohibited",
+      "photoVideoWithPermission": "Taking photos or videos is only allowed with prior coordination",
+      "silenceOrOrderRequired": "During event start, maintaining silence or group order is mandatory",
+      "organizerCancellationRights": "In case of disruption or violation of rules, the organizer is authorized to cancel the reservation without refund",
+      "guestBehaviorResponsibility": "Responsibility for guest behavior is on the event reservation holder",
+      "additionalRulesInDescription": "Additional rules may be stated in each event's description",
       "gamingSkills": "Gaming Skills Required",
       "registrationRequired": "Registration Required",
-      "beginnerFriendly": "Beginner Friendly"
+      "beginnerFriendly": "Beginner Friendly",
+      "reservationRecommended": "Reservation Recommended",
+      "membershipRequired": "Membership Required",
+      "ageRestriction": "Age Restriction",
+      "equipmentProvided": "Equipment Provided",
+      "teamRegistration": "Team Registration",
+      "soloParticipation": "Solo Participation",
+      "menuPurchaseRequired": "Menu Purchase Required",
+      "idRequired": "ID Required"
     }
   },
   "favorites": {

@@ -278,7 +278,7 @@ export default function EventCard({ e }: { e: Event }) {
                 <div className="flex items-center gap-1.5 sm:gap-2">
                   <Icon name="star" className="w-3 h-3 text-red-400 flex-shrink-0" /> 
                   <span className="text-xs sm:text-sm">
-                    حداقل تعداد تیم: {formatNumber(e.minimum_group_size || 1, language)} {t('common.people')}
+                    {t('common.minimumTeamSize')}: {formatNumber(e.minimum_group_size || 1, language)} {t('common.people')}
                   </span>
                 </div>
               </div>
