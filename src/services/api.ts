@@ -96,6 +96,7 @@ export interface SocialHub {
   postal_code?: number
   events_count: number
   amenities?: string[]
+  is_active?: boolean
 }
 
 export interface EventCategory {

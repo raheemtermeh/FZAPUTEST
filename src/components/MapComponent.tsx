@@ -241,7 +241,7 @@ const MapComponent: React.FC<MapComponentProps> = ({
 
   // Convert social hubs to venue format for display
   const socialHubVenues: Venue[] = socialHubs
-    .filter(hub => hub.latitude && hub.longitude && hub.id)
+    .filter(hub => hub.latitude && hub.longitude && hub.id && hub.is_active !== false) // Filter out inactive venues
     .map((hub, index) => ({
       id: hub.id, // Use the original string ID instead of parsing
       name: hub.name,

@@ -43,8 +43,9 @@ export default function HomePage() {
         // Reload social hubs with 1 minute cache, but force refresh on page load
         dispatch({ type: 'set_loading', key: 'socialHubs', value: true })
         const socialHubs = await apiUtils.getAllSocialHubs(undefined, forceRefresh)
-        // Sort social hubs by average rating (highest first) for popular venues display
-        const sortedSocialHubs = socialHubs.sort((a, b) => {
+        // Filter out inactive venues and sort by average rating (highest first) for popular venues display
+        const activeSocialHubs = socialHubs.filter(hub => hub.is_active !== false)
+        const sortedSocialHubs = activeSocialHubs.sort((a, b) => {
           const ratingA = a.average_rating || 0
           const ratingB = b.average_rating || 0
           return ratingB - ratingA

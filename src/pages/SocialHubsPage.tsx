@@ -27,6 +27,7 @@ export default function SocialHubsPage() {
   // Filter and sort social hubs
   const filteredHubs = state.socialHubs
     .filter(hub => hub && hub.id) // Filter out undefined/null hubs
+    .filter(hub => hub.is_active !== false) // Filter out inactive venues
     .filter(hub => 
       hub.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       hub.address.toLowerCase().includes(searchQuery.toLowerCase())
