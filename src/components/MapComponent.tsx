@@ -59,6 +59,70 @@ const createCustomIcon = (color: string = '#3B82F6', isFavorite: boolean = false
   }
 }
 
+// Custom marker icon for user location
+const createUserLocationIcon = () => {
+  try {
+    return L.divIcon({
+      className: 'user-location-marker',
+      html: `
+        <div style="
+          position: relative;
+          width: 40px;
+          height: 40px;
+        ">
+          <div style="
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 20px;
+            height: 20px;
+            background-color: #10B981;
+            border: 4px solid white;
+            border-radius: 50%;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+            z-index: 2;
+          "></div>
+          <div style="
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            background-color: #10B981;
+            border-radius: 50%;
+            opacity: 0.3;
+            animation: pulse 2s infinite;
+          "></div>
+        </div>
+        <style>
+          @keyframes pulse {
+            0% {
+              transform: translate(-50%, -50%) scale(1);
+              opacity: 0.3;
+            }
+            50% {
+              transform: translate(-50%, -50%) scale(1.5);
+              opacity: 0.1;
+            }
+            100% {
+              transform: translate(-50%, -50%) scale(1);
+              opacity: 0.3;
+            }
+          }
+        </style>
+      `,
+      iconSize: [40, 40],
+      iconAnchor: [20, 20],
+      popupAnchor: [0, -20]
+    })
+  } catch (error) {
+    console.error('Error creating user location icon:', error)
+    return createCustomIcon('#10B981', false)
+  }
+}
+
 interface Venue {
   id: string | number
   name: string
@@ -78,6 +142,7 @@ interface MapComponentProps {
   showVenues?: boolean
   onViewDetails?: (hubId: string) => void
   favorites?: string[] // Array of favorite venue IDs
+  userLocation?: [number, number] | null // User's current location
 }
 
 // Component to handle map updates
@@ -174,7 +239,8 @@ const MapComponent: React.FC<MapComponentProps> = ({
   height = '400px',
   showVenues = true,
   onViewDetails,
-  favorites = []
+  favorites = [],
+  userLocation = null
 }) => {
   const { t } = useLanguage()
   const [isClient, setIsClient] = useState(false)
@@ -304,6 +370,25 @@ const MapComponent: React.FC<MapComponentProps> = ({
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
+        
+        {/* User Location Marker */}
+        {userLocation && (
+          <Marker
+            position={userLocation}
+            icon={createUserLocationIcon()}
+          >
+            <Popup>
+              <div className="p-2 bg-white">
+                <div className="flex items-center gap-2">
+                  <Icon name="location" className="w-4 h-4 text-green-600" />
+                  <span className="text-sm font-semibold text-slate-900">
+                    {t('common.currentLocation')}
+                  </span>
+                </div>
+              </div>
+            </Popup>
+          </Marker>
+        )}
         
         {showVenues && displayVenues.map((venue, index) => {
           console.log('Rendering marker for venue:', venue.name, 'at', [venue.latitude, venue.longitude])
