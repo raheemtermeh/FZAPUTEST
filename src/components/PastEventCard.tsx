@@ -3,6 +3,7 @@ import { useLanguage } from '../contexts/LanguageContext'
 import { formatPersianCurrency, formatPersianNumber, formatPersianTime, formatCurrency } from '../utils/persianNumbers'
 import { formatEventDate } from '../utils/solarHijriCalendar'
 import { isTicketSalesClosed, shouldShowEventAsCompleted, shouldShowEventAsCancelled } from '../utils/eventStatusUpdater'
+import { getEventImageUrl, handleEventImageError } from '../utils/eventImageUtils'
 import type { Event } from '../services/api'
 
 export default function PastEventCard({ e }: { e: Event }) {
@@ -52,13 +53,10 @@ export default function PastEventCard({ e }: { e: Event }) {
       <div className="flex gap-3 sm:gap-4">
         <div className="relative flex-shrink-0">
           <img 
-            src={e.image_url || e.social_hub.image_url || e.social_hub.gallery_images?.[0] || '/placeholder-event.jpg'} 
+            src={getEventImageUrl(e.image_url || e.social_hub.image_url || e.social_hub.gallery_images?.[0], e.category.name)} 
             className="w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 lg:w-32 lg:h-32 object-cover rounded-lg grayscale" 
             alt={e.name}
-            onError={(e) => {
-              // Handle broken images
-              e.currentTarget.src = '/placeholder-event.jpg'
-            }}
+            onError={(e) => handleEventImageError(e, e.category.name)}
           />
           <span className="absolute bottom-1 left-1 text-[10px] sm:text-xs bg-black/80 px-1.5 py-0.5 rounded backdrop-blur font-medium">
             {t(`common.categoryNames.${e.category.name}`) || e.category.name}

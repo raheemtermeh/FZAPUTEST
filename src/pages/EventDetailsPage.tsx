@@ -8,6 +8,7 @@ import { useLanguage } from '../contexts/LanguageContext'
 import { formatPersianCurrency, formatPersianNumber, formatPersianTimeRange, formatNumber, formatCurrency, formatDate, formatTimeRange, formatTimeRange24 } from '../utils/persianNumbers'
 import { formatEventDate } from '../utils/solarHijriCalendar'
 import { handleImageErrorWithRetry, getDefaultVenueImage } from '../utils/imageRetry'
+import { getEventImageUrl, handleEventImageError } from '../utils/eventImageUtils'
 import { useState, useEffect, useRef } from 'react'
 import { apiClient } from '../services/apiClient'
 
@@ -145,9 +146,9 @@ export default function EventDetailsPage() {
       images.push(...uniqueGalleryImages)
     }
     
-    // If no images, use placeholder
+    // If no images, use default static image based on category
     if (images.length === 0) {
-      return ['/placeholder-event.jpg']
+      return [getEventImageUrl(null, eventData.category.name)]
     }
     
     return images
@@ -467,9 +468,10 @@ export default function EventDetailsPage() {
       {/* Hero Image Section */}
       <div className="relative rounded-2xl overflow-hidden">
         <img 
-          src={eventData.image_url || eventData.social_hub.image_url || '/placeholder-event.jpg'} 
+          src={getEventImageUrl(eventData.image_url || eventData.social_hub.image_url, eventData.category.name)} 
           alt={eventData.name} 
-          className="w-full h-48 sm:h-56 md:h-64 lg:h-80 object-cover" 
+          className="w-full h-48 sm:h-56 md:h-64 lg:h-80 object-cover"
+          onError={(e) => handleEventImageError(e, eventData.category.name)}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent"/>
         <div className={`absolute top-4 sm:top-6 ${isRTL ? 'right-4 sm:right-6' : 'left-4 sm:left-6'}`}>
@@ -888,7 +890,7 @@ export default function EventDetailsPage() {
             alt={`Event photo ${selectedImageIndex + 1}`}
             onClick={(e) => e.stopPropagation()}
             className="max-w-[95vw] max-h-[85vh] object-contain rounded-xl shadow-2xl"
-            onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/placeholder-event.jpg' }}
+            onError={(e) => handleEventImageError(e, eventData.category.name)}
           />
         </div>
       )}

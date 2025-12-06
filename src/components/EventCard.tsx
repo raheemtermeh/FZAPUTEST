@@ -5,6 +5,7 @@ import { useLanguage } from '../contexts/LanguageContext'
 import { formatPersianCurrency, formatPersianNumber, formatPersianTimeRange, formatNumber, formatDate, formatTimeRange, formatCurrency, formatTimeRange24 } from '../utils/persianNumbers'
 import { formatEventDate } from '../utils/solarHijriCalendar'
 import { isTicketSalesClosed, shouldShowEventAsCompleted, shouldShowEventAsCancelled, getCorrectEventStatus, isEventSoldOut } from '../utils/eventStatusUpdater'
+import { getEventImageUrl, handleEventImageError } from '../utils/eventImageUtils'
 import type { Event } from '../services/api'
 
 // Helper function to format time range in 24-hour format
@@ -129,13 +130,10 @@ export default function EventCard({ e }: { e: Event }) {
         <div className="flex gap-2 sm:gap-3 md:gap-4">
           <div className="relative flex-shrink-0">
             <img 
-              src={e.image_url || e.social_hub.image_url || e.social_hub.gallery_images?.[0] || '/placeholder-event.jpg'} 
+              src={getEventImageUrl(e.image_url || e.social_hub.image_url || e.social_hub.gallery_images?.[0], e.category.name)} 
               className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 lg:w-28 lg:h-28 object-cover rounded-lg transition-transform duration-200" 
               alt={e.name}
-              onError={(e) => {
-                // Handle broken images
-                e.currentTarget.src = '/placeholder-event.jpg'
-              }}
+              onError={(e) => handleEventImageError(e, e.category.name)}
             />
             <div className="absolute inset-0 flex items-end justify-center pb-2">
               {getCategoryIcon(e.category.name).startsWith('/') ? (
@@ -214,9 +212,10 @@ export default function EventCard({ e }: { e: Event }) {
           <div className="flex gap-2 sm:gap-3 md:gap-4">
             <div className="relative flex-shrink-0">
               <img 
-                src={e.image_url || e.social_hub.image_url || '/placeholder-event.jpg'} 
+                src={getEventImageUrl(e.image_url || e.social_hub.image_url, e.category.name)} 
                 className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 lg:w-28 lg:h-28 object-cover rounded-lg transition-transform duration-200 group-hover:scale-105" 
-                alt={e.name} 
+                alt={e.name}
+                onError={(e) => handleEventImageError(e, e.category.name)}
               />
               <div className="absolute inset-0 flex items-end justify-center pb-2">
                 {getCategoryIcon(e.category.name).startsWith('/') ? (
