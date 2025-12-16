@@ -101,7 +101,7 @@ export default function EventDetailsPage() {
   const [isReserving, setIsReserving] = useState(false)
   const [showSuccessModal, setShowSuccessModal] = useState(false)
   const [showTicketPreview, setShowTicketPreview] = useState(false)
-  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'direct'>('direct')
+  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'zarinpal'>('zarinpal')
   const [walletBalance, setWalletBalance] = useState(state.auth.user?.balance || 0)
   const [isLoadingBalance, setIsLoadingBalance] = useState(false)
   
@@ -332,6 +332,8 @@ export default function EventDetailsPage() {
     setIsReserving(true)
     
     try {
+      const isGatewayPayment = paymentMethod === 'zarinpal'
+
       // Create reservation via API
       const reservationData = {
         event: eventData.id,
@@ -339,11 +341,23 @@ export default function EventDetailsPage() {
         number_of_people: peopleCount,
         total_amount: totalAmount,
         payment_method: paymentMethod,
-        status: 'confirmed' as const,
+        status: isGatewayPayment ? 'pending' as const : 'confirmed' as const,
         reservation_date: new Date().toISOString()
       }
       
       const newReservation = await apiClient.post('reservations/', reservationData)
+
+      // If Zarinpal payment, redirect to payment gateway
+      if (isGatewayPayment && newReservation.payment_url) {
+        sessionStorage.setItem('pendingReservation', JSON.stringify({
+          reservationId: newReservation.reservation_id,
+          paymentId: newReservation.payment_id,
+          eventId: eventData.id,
+        }))
+
+        window.location.href = newReservation.payment_url
+        return
+      }
       
       // Update wallet balance if paid by wallet
       if (paymentMethod === 'wallet') {
@@ -1071,9 +1085,9 @@ export default function EventDetailsPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPaymentMethod('direct')}
+                  onClick={() => setPaymentMethod('zarinpal')}
                   className={`p-2.5 sm:p-3 rounded-lg border-2 transition-all ${
-                    paymentMethod === 'direct'
+                    paymentMethod === 'zarinpal'
                       ? 'border-purple-500 bg-purple-500/20'
                       : 'border-slate-700 bg-slate-800/40 hover:border-slate-600'
                   }`}
@@ -1096,7 +1110,7 @@ export default function EventDetailsPage() {
               <button 
                 onClick={() => {
                   setShowTicketPreview(false)
-                  setPaymentMethod('direct')
+                  setPaymentMethod('zarinpal')
                 }}
                 className="btn-ghost flex-1 text-xs sm:text-sm py-2"
               >

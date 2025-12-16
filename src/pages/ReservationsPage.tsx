@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useSearchParams, NavLink } from 'react-router-dom'
+import { useSearchParams, NavLink, useLocation } from 'react-router-dom'
 import { useStore, useUserReservations, useCart } from '../state/apiStore'
 import { useEnrichedReservations } from '../hooks/useEnrichedReservations'
 import Icon from '../components/Icon'
@@ -14,6 +14,7 @@ export default function ReservationsPage() {
   const { state, dispatch } = useStore()
   const { t, isRTL, language } = useLanguage()
   const [searchParams, setSearchParams] = useSearchParams()
+  const location = useLocation()
   const userReservations = useUserReservations()
   const cartItems = useCart()
   const { enrichedReservations, loading: enriching } = useEnrichedReservations()
@@ -26,6 +27,51 @@ export default function ReservationsPage() {
       setSelectedStatus(status)
     }
   }, [searchParams])
+
+  // Load reservations when page loads, user changes, or location changes
+  useEffect(() => {
+    const loadReservations = async () => {
+      if (!state.auth.user) return
+
+      try {
+        const accessToken = localStorage.getItem('access_token')
+        if (!accessToken) return
+
+        const data = await apiClient.get(`reservations/?customer_id=${state.auth.user.id}`)
+        if (data && data.results) {
+          console.log('Loaded reservations in ReservationsPage:', data.results)
+          dispatch({ type: 'set_reservations', reservations: data.results })
+        }
+      } catch (error) {
+        console.error('Failed to load reservations in ReservationsPage:', error)
+      }
+    }
+
+    // Load immediately
+    loadReservations()
+
+    // Also refresh when page becomes visible (user returns from payment)
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && state.auth.user) {
+        loadReservations()
+      }
+    }
+
+    // Refresh when window gains focus (user returns from another tab/window)
+    const handleFocus = () => {
+      if (state.auth.user) {
+        loadReservations()
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('focus', handleFocus)
+    
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener('focus', handleFocus)
+    }
+  }, [state.auth.user, dispatch, location.pathname]) // Also refresh when location changes
 
   // Filter out pending reservations - they should not be shown
   const nonPendingReservations = enrichedReservations.filter(r => r.status !== 'pending')

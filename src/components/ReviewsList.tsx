@@ -24,9 +24,17 @@ export default function ReviewsList({ eventId, socialHubId }: ReviewsListProps) 
   const reviews = state.comments.filter(comment => {
     // Skip replies (comments with parent_comment)
     if (comment.parent_comment) return false
-    
+
     const matchesEvent = eventId && (comment.event?.id === eventId || comment.event === eventId)
     const matchesSocialHub = socialHubId && (comment.social_hub?.id === socialHubId || comment.social_hub === socialHubId)
+
+    // For venue (social hub) comments, only show reviews that are:
+    // - attached to this venue, and
+    // - if they are linked to an event, that event must be COMPLETED (not cancelled or upcoming)
+    if (matchesSocialHub && comment.event && comment.event.event_status !== 'completed') {
+      return false
+    }
+
     return matchesEvent || matchesSocialHub
   })
 

@@ -102,37 +102,27 @@ export default function WalletPage() {
       setError(null)
       setSuccessMessage(null)
       
-      const response = await apiClient.post<{ transaction: Transaction; new_balance: number; message: string }>('/customers/wallet/deposit/', {
+      const response = await apiClient.post<{ 
+        success: boolean
+        payment_id: string
+        payment_url: string
+        authority: string
+        message: string
+      }>('/customers/wallet/deposit/', {
         amount: amount,
         description: t('wallet.depositToWallet')
       })
       
-      if (response.transaction && response.new_balance !== undefined) {
-        setBalance(response.new_balance)
-        // Update user balance in store
-        if (state.auth.user) {
-          dispatch({
-            type: 'login',
-            customer: { ...state.auth.user, balance: response.new_balance }
-          })
-        }
-        
-        // Add new transaction to list
-        setTransactions(prev => [response.transaction, ...prev])
-        
-        setSuccessMessage(response.message || t('wallet.depositSuccess'))
-        setDepositAmount('')
-        setShowDepositForm(false)
-        
-        // Refresh transactions to get latest
-        setTimeout(() => {
-          fetchTransactions()
-        }, 500)
+      if (response.success && response.payment_url) {
+        // Redirect to payment gateway
+        window.location.href = response.payment_url
+      } else {
+        setError(response.message || t('wallet.errorDepositing'))
+        setIsLoading(false)
       }
     } catch (err: any) {
       console.error('Error depositing:', err)
       setError(err.message || t('wallet.errorDepositing'))
-    } finally {
       setIsLoading(false)
     }
   }

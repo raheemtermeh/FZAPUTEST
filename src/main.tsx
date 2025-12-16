@@ -19,6 +19,7 @@ import EventsPage from './pages/EventsPage'
 import MapPage from './pages/MapPage'
 import SupportPage from './pages/SupportPage'
 import WalletPage from './pages/WalletPage'
+import PaymentCallbackPage from './pages/PaymentCallbackPage'
 import RootProvider from './ui/RootProvider'
 import { LanguageProvider } from './contexts/LanguageContext'
 import ErrorBoundary from './components/ErrorBoundary'
@@ -54,6 +55,7 @@ function AppWithProviders() {
         { path: 'support', element: <SupportPage />, errorElement: <ErrorBoundary /> },
         { path: 'wallet', element: <WalletPage />, errorElement: <ErrorBoundary /> },
         { path: 'cart', element: <CartPage />, errorElement: <ErrorBoundary /> },
+        { path: 'payment/callback', element: <PaymentCallbackPage />, errorElement: <ErrorBoundary /> },
         // Catch-all route for unmatched paths
         { path: '*', element: <HomePage />, errorElement: <ErrorBoundary /> },
       ],
