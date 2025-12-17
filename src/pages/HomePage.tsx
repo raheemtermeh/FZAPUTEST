@@ -243,7 +243,11 @@ export default function HomePage() {
           <NavLink to="/categories" className="text-sm md:text-base text-orange-400 hover:text-orange-300 transition-colors">{t('common.seeMore')}</NavLink>
         </div>
         <div className="flex gap-3 md:gap-4 overflow-x-auto pb-4 snap-x snap-mandatory [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {categoriesData.length > 0 ? (
+          {state.loading.eventCategories ? (
+            <div className="text-center text-slate-400">
+              <p>{t('common.loadingCategories')}</p>
+            </div>
+          ) : categoriesData.length > 0 ? (
             categoriesData.map(category => (
               <button
                 key={category.key}
