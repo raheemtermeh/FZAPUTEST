@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useParams, NavLink, useNavigate } from 'react-router-dom'
 import { useStore, usePastEvents } from '../state/apiStore'
 import { apiService } from '../services/api'
@@ -28,11 +28,14 @@ export default function VenueDetailPage() {
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
   const [showFullScreenPhoto, setShowFullScreenPhoto] = useState(false)
   const [fullScreenImageIndex, setFullScreenImageIndex] = useState(0)
+  const [photosSectionIndex, setPhotosSectionIndex] = useState(0)
   const [venueData, setVenueData] = useState<any>(null)
   const [venueEvents, setVenueEvents] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
+  const [touchStart, setTouchStart] = useState<{ x: number; y: number } | null>(null)
+  const [touchStartFullscreen, setTouchStartFullscreen] = useState<{ x: number; y: number } | null>(null)
   
   // Fetch venue data when component mounts
   useEffect(() => {
@@ -69,6 +72,13 @@ export default function VenueDetailPage() {
     
     fetchVenueData()
   }, [id, dispatch, state.socialHubs])
+  
+  // Reset photos section index when switching to photos tab
+  useEffect(() => {
+    if (activeTab === 'photos') {
+      setPhotosSectionIndex(0)
+    }
+  }, [activeTab])
   
   const hub = venueData || state.socialHubs.find(h => h.id === id)
   const hubEvents = venueEvents.length > 0 ? venueEvents : state.events.filter(e => e.social_hub?.id === id)
@@ -124,6 +134,126 @@ export default function VenueDetailPage() {
     )
   }
 
+  // Touch swipe handlers for hero image
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (venueImages.length <= 1) return
+    const touch = e.touches[0]
+    setTouchStart({ x: touch.clientX, y: touch.clientY })
+  }
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!touchStart || venueImages.length <= 1) return
+    
+    const touch = e.touches[0]
+    const deltaX = Math.abs(touch.clientX - touchStart.x)
+    const deltaY = Math.abs(touch.clientY - touchStart.y)
+    
+    // Only prevent default if it's clearly a horizontal swipe
+    if (deltaX > deltaY && deltaX > 10) {
+      e.preventDefault()
+    }
+  }
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (!touchStart || venueImages.length <= 1) {
+      setTouchStart(null)
+      return
+    }
+
+    const touch = e.changedTouches[0]
+    const deltaX = touch.clientX - touchStart.x
+    const deltaY = touch.clientY - touchStart.y
+    const minSwipeDistance = 50 // Minimum distance for a swipe
+    const maxVerticalDistance = 100 // Maximum vertical movement to consider it a horizontal swipe
+
+    // Check if it's a horizontal swipe (not vertical scroll)
+    if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaY) < maxVerticalDistance) {
+      if (Math.abs(deltaX) > minSwipeDistance) {
+        if (deltaX > 0) {
+          // Swipe right - previous photo (in RTL, this would be next)
+          if (isRTL) {
+            setSelectedImageIndex(prev => 
+              prev === venueImages.length - 1 ? 0 : prev + 1
+            )
+          } else {
+            setSelectedImageIndex(prev => 
+              prev === 0 ? venueImages.length - 1 : prev - 1
+            )
+          }
+        } else {
+          // Swipe left - next photo (in RTL, this would be previous)
+          if (isRTL) {
+            setSelectedImageIndex(prev => 
+              prev === 0 ? venueImages.length - 1 : prev - 1
+            )
+          } else {
+            setSelectedImageIndex(prev => 
+              prev === venueImages.length - 1 ? 0 : prev + 1
+            )
+          }
+        }
+      }
+    }
+
+    setTouchStart(null)
+  }
+
+  // Touch swipe handlers for fullscreen viewer
+  const handleTouchStartFullscreen = (e: React.TouchEvent) => {
+    if (venueImages.length <= 1) return
+    const touch = e.touches[0]
+    setTouchStartFullscreen({ x: touch.clientX, y: touch.clientY })
+  }
+
+  const handleTouchMoveFullscreen = (e: React.TouchEvent) => {
+    if (!touchStartFullscreen || venueImages.length <= 1) return
+    
+    const touch = e.touches[0]
+    const deltaX = Math.abs(touch.clientX - touchStartFullscreen.x)
+    const deltaY = Math.abs(touch.clientY - touchStartFullscreen.y)
+    
+    // Only prevent default if it's clearly a horizontal swipe
+    if (deltaX > deltaY && deltaX > 10) {
+      e.preventDefault()
+    }
+  }
+
+  const handleTouchEndFullscreen = (e: React.TouchEvent) => {
+    if (!touchStartFullscreen || venueImages.length <= 1) {
+      setTouchStartFullscreen(null)
+      return
+    }
+
+    const touch = e.changedTouches[0]
+    const deltaX = touch.clientX - touchStartFullscreen.x
+    const deltaY = touch.clientY - touchStartFullscreen.y
+    const minSwipeDistance = 50 // Minimum distance for a swipe
+    const maxVerticalDistance = 100 // Maximum vertical movement to consider it a horizontal swipe
+
+    // Check if it's a horizontal swipe (not vertical scroll)
+    if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaY) < maxVerticalDistance) {
+      if (Math.abs(deltaX) > minSwipeDistance) {
+        if (deltaX > 0) {
+          // Swipe right - previous photo (in RTL, this would be next)
+          if (isRTL) {
+            navigateToNextPhoto()
+          } else {
+            navigateToPreviousPhoto()
+          }
+        } else {
+          // Swipe left - next photo (in RTL, this would be previous)
+          if (isRTL) {
+            navigateToPreviousPhoto()
+          } else {
+            navigateToNextPhoto()
+          }
+        }
+      }
+    }
+
+    setTouchStartFullscreen(null)
+  }
+
   // Keyboard navigation for full-screen photo viewer
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -161,21 +291,44 @@ export default function VenueDetailPage() {
       'tvScreens': { icon: 'tv', name: t('pages.venueDetail.amenityLabels.tvScreens') },
       'soundSystem': { icon: 'volume-2', name: t('pages.venueDetail.amenityLabels.soundSystem') },
       'outdoorSpace': { icon: 'tree-pine', name: t('pages.venueDetail.amenityLabels.outdoorSpace') },
-      'library': { icon: 'book', name: t('pages.venueDetail.amenityLabels.library') },
-      // Old amenities (for backward compatibility)
-      'foodService': { icon: 'coffee', name: t('pages.venueDetail.amenityLabels.foodService') },
-      'gamingEquipment': { icon: 'gamepad-2', name: t('pages.venueDetail.amenityLabels.gamingEquipment') },
-      'smokingArea': { icon: 'smoking', name: t('pages.venueDetail.amenityLabels.smokingArea') }
+      'library': { icon: 'book', name: t('pages.venueDetail.amenityLabels.library') }
     }
     
     return amenityMap[amenityKey] || { icon: 'check', name: amenityKey }
   }
 
-  // Get real amenities from venue data
-  const venueAmenities = hub?.amenities?.map(amenityKey => ({
+  // Normalize amenities from backend (supports array, JSON string, or comma-separated string)
+  const getNormalizedAmenities = (rawAmenities: any): string[] => {
+    if (!rawAmenities) return []
+
+    if (Array.isArray(rawAmenities)) {
+      return rawAmenities.filter((a) => typeof a === 'string' && a.trim().length > 0)
+    }
+
+    if (typeof rawAmenities === 'string') {
+      try {
+        const parsed = JSON.parse(rawAmenities)
+        if (Array.isArray(parsed)) {
+          return parsed.filter((a) => typeof a === 'string' && a.trim().length > 0)
+        }
+      } catch {
+        // Fallback: treat as comma-separated list
+        return rawAmenities
+          .split(',')
+          .map((a: string) => a.trim())
+          .filter((a: string) => a.length > 0)
+      }
+    }
+
+    return []
+  }
+
+  // Get real amenities from venue data in a consistent format
+  const normalizedAmenityKeys = getNormalizedAmenities(hub?.amenities)
+  const venueAmenities = normalizedAmenityKeys.map((amenityKey: string) => ({
     ...getAmenityDisplayData(amenityKey),
     available: true
-  })) || []
+  }))
 
 
   // Loading state
@@ -319,11 +472,17 @@ export default function VenueDetailPage() {
     <div className="space-y-6 md:space-y-8">
       {/* Hero Section with Image Gallery */}
       <div className="relative rounded-2xl overflow-hidden">
-        <div className="relative">
+        <div 
+          className="relative"
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+        >
           <img 
             src={venueImages[selectedImageIndex] || getDefaultVenueImage(hub?.id)} 
             alt={hub.name} 
-            className="w-full h-48 sm:h-56 md:h-64 lg:h-80 object-cover"
+            className="w-full h-48 sm:h-56 md:h-64 lg:h-80 object-cover select-none"
+            draggable={false}
             onError={(e) => {
               const target = e.currentTarget;
               if (!target.src.includes('placeholder-venue')) {
@@ -339,75 +498,93 @@ export default function VenueDetailPage() {
             <div className="mb-4">
               <BackButton fallbackPath="/venues" />
             </div>
-            {/* Venue Information - Top Left */}
-            <div className="mb-4">
-              <div className="space-y-2">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <div className="flex items-center gap-1 bg-black/60 px-2 py-1 rounded-full text-xs">
-                    <span className="text-white">
-                      {hub.average_rating && hub.average_rating > 0 ? formatPersianNumber(hub.average_rating, 1) : ''}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1 bg-black/60 px-2 py-1 rounded-full text-xs">
-                    <Icon name="calendar" className="w-3 h-3 text-blue-400" />
-                    <span className="text-white">{formatPersianNumber(hub.events_count)} {t('common.events')}</span>
-                  </div>
-                  <button
-                    onClick={handleToggleFavorite}
-                    className={`flex items-center justify-center bg-black/60 px-2 py-1 rounded-full text-xs transition-all duration-200 ${
-                      isFavorite 
-                        ? 'bg-red-500/80 text-white' 
-                        : 'text-white hover:bg-red-500/80'
-                    }`}
-                  >
-                    <Icon name="heart" className={`w-3 h-3 ${isFavorite ? 'fill-current' : ''}`} />
-                  </button>
-                </div>
-                <h1 className="text-responsive-xl sm:text-responsive-2xl font-bold text-white drop-shadow-lg">
-                  {hub.name}
-                </h1>
-                <div className="flex items-center gap-1 text-white/90 text-responsive-sm">
-                  <Icon name="location" className="w-4 h-4" />
-                  <span>{hub.address}</span>
-                </div>
-              </div>
-            </div>
+          </div>
 
-            {/* Navigation Controls - Top Right */}
-            <div className="flex items-start justify-end">
-              <div className="flex gap-2">
-                {/* Rating button removed */}
+          {/* Rating, Event Count, and Favorite - Top Left */}
+          <div className="absolute top-2 left-2 sm:top-4 sm:left-4 z-10">
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-1 bg-black/60 px-2 py-1 rounded-full text-xs">
+                <span className="text-white">
+                  {hub.average_rating && hub.average_rating > 0 ? formatPersianNumber(hub.average_rating, 1) : ''}
+                </span>
               </div>
+              <div className="flex items-center gap-1 bg-black/60 px-2 py-1 rounded-full text-xs">
+                <Icon name="calendar" className="w-3 h-3 text-blue-400" />
+                <span className="text-white">{formatPersianNumber(hub.events_count)} {t('common.events')}</span>
+              </div>
+              <button
+                onClick={handleToggleFavorite}
+                className={`flex items-center justify-center bg-black/60 px-2 py-1 rounded-full text-xs transition-all duration-200 ${
+                  isFavorite 
+                    ? 'bg-red-500/80 text-white' 
+                    : 'text-white hover:bg-red-500/80'
+                }`}
+              >
+                <Icon name="heart" className={`w-3 h-3 ${isFavorite ? 'fill-current' : ''}`} />
+              </button>
             </div>
           </div>
 
-          {/* Image Thumbnails */}
-          <div className="absolute bottom-4 left-4 right-4">
-            <div className="flex gap-2 overflow-x-auto pb-2">
-              {venueImages.map((image, index) => (
-                <button
-                  key={index}
-                  onClick={() => setSelectedImageIndex(index)}
-                  className={`flex-shrink-0 w-12 h-12 rounded-lg overflow-hidden border-2 transition-all duration-200 ${
-                    selectedImageIndex === index 
-                      ? 'border-white shadow-glow' 
-                      : 'border-white/50 hover:border-white/80'
-                  }`}
-                >
-                  <img 
-                    src={image || getDefaultVenueImage(hub?.id)} 
-                    className="w-full h-full object-cover" 
-                    alt={`Venue image ${index + 1}`}
-                    onError={(e) => {
-                      const target = e.currentTarget;
-                      if (!target.src.includes('placeholder-venue')) {
-                        target.src = getDefaultVenueImage(hub?.id);
-                      }
-                    }}
-                  />
-                </button>
-              ))}
+          {/* Photo Navigation Arrows (Header Hero Image - hidden on mobile, not shown on Photos tab) */}
+          {activeTab !== 'photos' && venueImages.length > 1 && (
+            <>
+              <button
+                aria-label="Previous Photo"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedImageIndex(prev =>
+                    prev === 0 ? venueImages.length - 1 : prev - 1
+                  );
+                }}
+                className="hidden md:grid absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-10 sm:h-10 md:w-12 md:h-12 rounded-full bg-black/60 hover:bg-black/80 text-white place-items-center transition-all duration-200 z-10"
+              >
+                <Icon name={isRTL ? 'arrow-left' : 'arrow-right'} className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6" />
+              </button>
+              <button
+                aria-label="Next Photo"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedImageIndex(prev =>
+                    prev === venueImages.length - 1 ? 0 : prev + 1
+                  );
+                }}
+                className="hidden md:grid absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-10 sm:h-10 md:w-12 md:h-12 rounded-full bg-black/60 hover:bg-black/80 text-white place-items-center transition-all duration-200 z-10"
+              >
+                <Icon name={isRTL ? 'arrow-right' : 'arrow-left'} className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6" />
+              </button>
+            </>
+          )}
+
+          {/* Venue Name, Address, and Photo Dots - Bottom Section */}
+          <div className="absolute bottom-4 left-4 right-4 z-10">
+            {/* Venue Name and Address */}
+            <div className="mb-3">
+              <h1 className="text-responsive-xl font-bold text-white mb-1 drop-shadow-lg">
+                {hub.name}
+              </h1>
+              <div className="flex items-center gap-2 text-white/90 text-responsive-sm drop-shadow-md">
+                <Icon name="map-pin" className="w-4 h-4 flex-shrink-0" />
+                <span className="line-clamp-1">{hub.address}</span>
+              </div>
             </div>
+
+            {/* Photo Dots Indicator */}
+            {venueImages.length > 1 && (
+              <div className="flex items-center justify-center gap-2">
+                {venueImages.map((_, index) => (
+                  <button
+                    key={index}
+                    onClick={() => setSelectedImageIndex(index)}
+                    className={`transition-all duration-200 rounded-full ${
+                      selectedImageIndex === index
+                        ? 'w-2.5 h-2.5 bg-white'
+                        : 'w-2 h-2 bg-white/50 hover:bg-white/70'
+                    }`}
+                    aria-label={`Go to photo ${index + 1}`}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -602,27 +779,63 @@ export default function VenueDetailPage() {
           <div className="space-y-4">
             <h3 className="text-responsive-lg font-semibold">{t('pages.venueDetail.photoGallery')}</h3>
             {venueImages.length > 0 ? (
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                {venueImages.map((image, index) => (
+              <div className="relative">
+                <div className="relative aspect-square rounded-lg overflow-hidden bg-slate-800/40">
                   <button
-                    key={index}
-                    onClick={() => openFullScreenPhoto(index)}
-                    className="aspect-square rounded-lg overflow-hidden hover:scale-105 transition-transform duration-200"
+                    onClick={() => openFullScreenPhoto(photosSectionIndex)}
+                    className="w-full h-full"
                   >
-                  <img 
-                    src={image || getDefaultVenueImage(hub?.id)} 
-                    className="w-full h-full object-cover" 
-                    alt={`Venue photo ${index + 1}`}
-                    data-original-src={image || getDefaultVenueImage(hub?.id)}
-                    onError={(e) => {
-                      const target = e.currentTarget;
-                      if (!target.src.includes('placeholder-venue')) {
-                        target.src = getDefaultVenueImage(hub?.id);
-                      }
-                    }}
-                  />
+                    <img 
+                      src={venueImages[photosSectionIndex] || getDefaultVenueImage(hub?.id)} 
+                      className="w-full h-full object-cover" 
+                      alt={`Venue photo ${photosSectionIndex + 1}`}
+                      data-original-src={venueImages[photosSectionIndex] || getDefaultVenueImage(hub?.id)}
+                      onError={(e) => {
+                        const target = e.currentTarget;
+                        if (!target.src.includes('placeholder-venue')) {
+                          target.src = getDefaultVenueImage(hub?.id);
+                        }
+                      }}
+                    />
                   </button>
-                ))}
+                  
+                  {/* Navigation Arrows */}
+                  {venueImages.length > 1 && (
+                    <>
+                      <button
+                        aria-label="Previous Photo"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPhotosSectionIndex(prev => 
+                            prev === 0 ? venueImages.length - 1 : prev - 1
+                          );
+                        }}
+                        className={`absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-black/60 hover:bg-black/80 text-white grid place-items-center transition-all duration-200 z-10`}
+                      >
+                        <Icon name={isRTL ? 'arrow-left' : 'arrow-right'} className="w-5 h-5 sm:w-6 sm:h-6" />
+                      </button>
+                      <button
+                        aria-label="Next Photo"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPhotosSectionIndex(prev => 
+                            prev === venueImages.length - 1 ? 0 : prev + 1
+                          );
+                        }}
+                        className={`absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-black/60 hover:bg-black/80 text-white grid place-items-center transition-all duration-200 z-10`}
+                      >
+                        <Icon name={isRTL ? 'arrow-right' : 'arrow-left'} className="w-5 h-5 sm:w-6 sm:h-6" />
+                      </button>
+                    </>
+                  )}
+                  
+                  {/* Photo Counter */}
+                  {venueImages.length > 1 && (
+                    <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/60 px-3 py-1 rounded-full text-xs text-white">
+                      {formatPersianNumber(photosSectionIndex + 1)} / {formatPersianNumber(venueImages.length)}
+                    </div>
+                  )}
+                </div>
               </div>
             ) : (
               <div className="text-center py-8">
@@ -804,11 +1017,17 @@ export default function VenueDetailPage() {
 
       {/* Fullscreen Photo Viewer */}
       {showFullScreenPhoto && (
-        <div className="fixed inset-0 z-[60] bg-black/90 flex items-center justify-center p-4" onClick={closeFullScreenPhoto}>
+        <div 
+          className="fixed inset-0 z-[60] bg-black/90 flex items-center justify-center p-4" 
+          onClick={closeFullScreenPhoto}
+          onTouchStart={handleTouchStartFullscreen}
+          onTouchMove={handleTouchMoveFullscreen}
+          onTouchEnd={handleTouchEndFullscreen}
+        >
           <button
             aria-label="Close"
             onClick={(e) => { e.stopPropagation(); closeFullScreenPhoto() }}
-            className={`absolute top-4 ${isRTL ? 'left-4' : 'right-4'} w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white grid place-items-center`}
+            className={`absolute top-4 ${isRTL ? 'left-4' : 'right-4'} w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white grid place-items-center z-10`}
           >
             <Icon name="close" className="w-6 h-6" />
           </button>
@@ -817,14 +1036,14 @@ export default function VenueDetailPage() {
               <button
                 aria-label="Previous"
                 onClick={(e) => { e.stopPropagation(); navigateToPreviousPhoto() }}
-                className={`absolute left-3 sm:left-6 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/10 hover:bg-white/20 text-white grid place-items-center`}
+                className={`hidden md:grid absolute left-3 sm:left-6 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/10 hover:bg-white/20 text-white place-items-center z-10`}
               >
                 <Icon name={isRTL ? 'arrow-left' : 'arrow-right'} className="w-6 h-6" />
               </button>
               <button
                 aria-label="Next"
                 onClick={(e) => { e.stopPropagation(); navigateToNextPhoto() }}
-                className={`absolute right-3 sm:right-6 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/10 hover:bg-white/20 text-white grid place-items-center`}
+                className={`hidden md:grid absolute right-3 sm:right-6 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/10 hover:bg-white/20 text-white place-items-center z-10`}
               >
                 <Icon name={isRTL ? 'arrow-right' : 'arrow-left'} className="w-6 h-6" />
               </button>
@@ -834,7 +1053,8 @@ export default function VenueDetailPage() {
             src={venueImages[fullScreenImageIndex] || getDefaultVenueImage(hub?.id)}
             alt={`Venue photo ${fullScreenImageIndex + 1}`}
             onClick={(e) => e.stopPropagation()}
-            className="max-w-[95vw] max-h-[85vh] object-contain rounded-xl shadow-2xl"
+            className="max-w-[95vw] max-h-[85vh] object-contain rounded-xl shadow-2xl select-none"
+            draggable={false}
             data-original-src={venueImages[fullScreenImageIndex] || getDefaultVenueImage(hub?.id)}
             onError={(e) => {
               const target = e.currentTarget;

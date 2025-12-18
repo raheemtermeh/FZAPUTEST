@@ -7,6 +7,10 @@ import { formatPersianCurrency, formatPersianNumber, toPersianNumbers, formatCou
 import { apiClient } from '../services/apiClient'
 import { getDefaultVenueImage } from '../utils/imageRetry'
 
+// Simple in-memory cache for wallet balance to avoid
+// calling the balance API more than once every 3 seconds
+let walletBalanceCache: { value: number; timestamp: number } | null = null
+
 export default function CartPage() {
   const { state, dispatch } = useStore()
   const { t, isRTL, language } = useLanguage()
@@ -119,7 +123,19 @@ export default function CartPage() {
 
   const fetchWalletBalance = async () => {
     if (!state.auth.user) return
-    
+
+    // Use cached balance if it is fresh (younger than 3 seconds)
+    const now = Date.now()
+    if (walletBalanceCache && now - walletBalanceCache.timestamp < 3000) {
+      setWalletBalance(walletBalanceCache.value)
+      // Also keep the global store in sync
+      dispatch({
+        type: 'login',
+        customer: { ...state.auth.user, balance: walletBalanceCache.value }
+      })
+      return
+    }
+
     try {
       setIsLoadingBalance(true)
       const response = await apiClient.get<{ balance: number }>(
@@ -128,7 +144,15 @@ export default function CartPage() {
         { enabled: false }
       )
       if (response.balance !== undefined) {
+        // Update state
         setWalletBalance(response.balance)
+
+        // Update 3-second cache
+        walletBalanceCache = {
+          value: response.balance,
+          timestamp: Date.now()
+        }
+
         // Update user balance in store
         dispatch({
           type: 'login',

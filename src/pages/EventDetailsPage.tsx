@@ -740,19 +740,7 @@ export default function EventDetailsPage() {
                     'tvScreens': { icon: 'play', name: t('pages.venueDetail.amenityLabels.tvScreens') },
                     'soundSystem': { icon: 'warning', name: t('pages.venueDetail.amenityLabels.soundSystem') },
                     'outdoorSpace': { icon: 'location', name: t('pages.venueDetail.amenityLabels.outdoorSpace') },
-                    'library': { icon: 'book', name: t('pages.venueDetail.amenityLabels.library') },
-                    // Old amenities (for backward compatibility)
-                    'foodService': { icon: 'coffee', name: t('pages.venueDetail.amenityLabels.foodService') },
-                    'bar': { icon: 'heart', name: t('pages.venueDetail.amenityLabels.bar') },
-                    'gamingEquipment': { icon: 'play', name: t('pages.venueDetail.amenityLabels.gamingEquipment') },
-                    'kitchen': { icon: 'coffee', name: t('pages.venueDetail.amenityLabels.kitchen') },
-                    'security': { icon: 'warning', name: t('pages.venueDetail.amenityLabels.security') },
-                    'privateRooms': { icon: 'home', name: t('pages.venueDetail.amenityLabels.privateRooms') },
-                    'wheelchairAccessible': { icon: 'user', name: t('pages.venueDetail.amenityLabels.wheelchairAccessible') },
-                    'petFriendly': { icon: 'heart', name: t('pages.venueDetail.amenityLabels.petFriendly') },
-                    'access24_7': { icon: 'clock', name: t('pages.venueDetail.amenityLabels.access24_7') },
-                    'lockerStorage': { icon: 'cart', name: t('pages.venueDetail.amenityLabels.lockerStorage') },
-                    'smokingArea': { icon: 'smoking', name: t('pages.venueDetail.amenityLabels.smokingArea') }
+                    'library': { icon: 'book', name: t('pages.venueDetail.amenityLabels.library') }
                   }
                   
                   const amenityData = amenityMap[amenity] || { icon: 'check' as const, name: amenity }

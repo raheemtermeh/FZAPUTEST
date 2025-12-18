@@ -4,11 +4,29 @@ import { useStore, useUserReservations, useCart } from '../state/apiStore'
 import { useEnrichedReservations } from '../hooks/useEnrichedReservations'
 import Icon from '../components/Icon'
 import BackButton from '../components/BackButton'
+import MapComponent from '../components/MapComponent'
 import { useLanguage } from '../contexts/LanguageContext'
-import { formatNumber, formatDate } from '../utils/persianNumbers'
+import { formatNumber, formatDate, formatTimeRange24 } from '../utils/persianNumbers'
 import { apiClient } from '../services/apiClient'
 import { apiService } from '../services/api'
 import { getCorrectEventStatus } from '../utils/eventStatusUpdater'
+
+// Helper function to format time range in 24-hour format
+function formatTimeRangeHelper(startTime: string, endTime: string, language: string): string {
+  try {
+    const start = new Date(startTime)
+    const end = new Date(endTime)
+    
+    // Extract time parts from ISO strings
+    const startTimeStr = start.toTimeString().slice(0, 5) // HH:MM format
+    const endTimeStr = end.toTimeString().slice(0, 5) // HH:MM format
+    
+    return formatTimeRange24(startTimeStr, endTimeStr, language as 'fa' | 'en')
+  } catch (error) {
+    console.error('Error formatting time range:', error)
+    return startTime // fallback to original time
+  }
+}
 
 export default function ReservationsPage() {
   const { state, dispatch } = useStore()
@@ -19,6 +37,7 @@ export default function ReservationsPage() {
   const cartItems = useCart()
   const { enrichedReservations, loading: enriching } = useEnrichedReservations()
   const [selectedStatus, setSelectedStatus] = useState<string>('all')
+  const [locationModalOpen, setLocationModalOpen] = useState<string | null>(null)
 
   // Get status from URL params
   useEffect(() => {
@@ -330,17 +349,52 @@ export default function ReservationsPage() {
                         </span>
                       </div>
                       
-                      {/* Date */}
-                      <div className="flex items-center justify-between py-1.5">
-                        <span className="text-xs text-slate-400">{t('common.date')}</span>
-                        <span className="text-sm font-bold text-slate-200 text-right">
-                          {formatDate(reservation.reservation_date, language, {
-                            year: 'numeric',
-                            month: 'short',
-                            day: 'numeric'
-                          })}
-                        </span>
+                      {/* Date & Time */}
+                      <div className="flex flex-col py-1.5 border-b border-slate-700/50">
+                        <span className="text-xs text-slate-400 mb-1">{t('common.date')} {isRTL ? 'و' : '&'} {t('common.time')}</span>
+                        <div className="flex flex-col">
+                          {reservation.event?.start_time ? (
+                            <>
+                              <span className="text-sm font-bold text-slate-200">
+                                {formatDate(reservation.event.start_time, language, {
+                                  year: 'numeric',
+                                  month: 'short',
+                                  day: 'numeric'
+                                })}
+                              </span>
+                              {reservation.event.end_time && (
+                                <span className="text-sm font-bold text-slate-200 mt-1">
+                                  {formatTimeRangeHelper(reservation.event.start_time, reservation.event.end_time, language)}
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-sm font-bold text-slate-200">
+                              {formatDate(reservation.reservation_date, language, {
+                                year: 'numeric',
+                                month: 'short',
+                                day: 'numeric'
+                              })}
+                            </span>
+                          )}
+                        </div>
                       </div>
+                      
+                      {/* Address & Location Button */}
+                      {reservation.event?.social_hub && (
+                        <div className="pt-1.5">
+                          <button
+                            onClick={() => setLocationModalOpen(reservation.id)}
+                            className="w-full flex items-center justify-center gap-2 py-2.5 px-3 bg-gradient-to-r from-blue-500/20 to-purple-500/20 hover:from-blue-500/30 hover:to-purple-500/30 border border-blue-500/30 hover:border-blue-500/50 rounded-lg transition-all duration-200 hover:scale-[1.02] group"
+                          >
+                            <Icon name="map" className="w-4 h-4 text-blue-400 group-hover:text-blue-300 transition-colors" />
+                            <span className="text-xs sm:text-sm font-semibold text-blue-300 group-hover:text-blue-200">
+                              {t('common.address')} {isRTL ? 'و' : '&'} {t('common.location')}
+                            </span>
+                            <Icon name="arrow-right" className={`w-3.5 h-3.5 text-blue-400 group-hover:text-blue-300 transition-transform group-hover:translate-x-0.5 ${isRTL ? 'rotate-180' : ''}`} />
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                   
@@ -459,16 +513,52 @@ export default function ReservationsPage() {
                           </span>
                         </div>
                         <div className="flex flex-col">
-                          <span className="text-xs text-slate-400 mb-1">{t('common.date')}</span>
-                          <span className="text-lg lg:text-xl font-bold text-slate-200">
-                            {formatDate(reservation.reservation_date, language, {
-                              year: 'numeric',
-                              month: 'short',
-                              day: 'numeric'
-                            })}
-                          </span>
+                          <span className="text-xs text-slate-400 mb-1">{t('common.date')} {isRTL ? 'و' : '&'} {t('common.time')}</span>
+                          <div className="flex flex-col lg:block">
+                            {reservation.event?.start_time ? (
+                              <>
+                                <span className="text-lg lg:text-xl font-bold text-slate-200">
+                                  {formatDate(reservation.event.start_time, language, {
+                                    year: 'numeric',
+                                    month: 'short',
+                                    day: 'numeric'
+                                  })}
+                                </span>
+                                {reservation.event.end_time && (
+                                  <>
+                                    <span className="hidden lg:inline"> • </span>
+                                    <span className="text-lg lg:text-xl font-bold text-slate-200 lg:inline block mt-1 lg:mt-0">
+                                      {formatTimeRangeHelper(reservation.event.start_time, reservation.event.end_time, language)}
+                                    </span>
+                                  </>
+                                )}
+                              </>
+                            ) : (
+                              <span className="text-lg lg:text-xl font-bold text-slate-200">
+                                {formatDate(reservation.reservation_date, language, {
+                                  year: 'numeric',
+                                  month: 'short',
+                                  day: 'numeric'
+                                })}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
+                      
+                      {/* Address & Location Button */}
+                      {reservation.event?.social_hub && (
+                        <button
+                          onClick={() => setLocationModalOpen(reservation.id)}
+                          className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-gradient-to-r from-blue-500/20 to-purple-500/20 hover:from-blue-500/30 hover:to-purple-500/30 border border-blue-500/30 hover:border-blue-500/50 rounded-lg transition-all duration-200 hover:scale-[1.02] group"
+                        >
+                          <Icon name="map" className="w-4 h-4 lg:w-5 lg:h-5 text-blue-400 group-hover:text-blue-300 transition-colors" />
+                          <span className="text-sm lg:text-base font-semibold text-blue-300 group-hover:text-blue-200">
+                            {t('common.address')} {isRTL ? 'و' : '&'} {t('common.location')}
+                          </span>
+                          <Icon name="arrow-right" className={`w-4 h-4 lg:w-5 lg:h-5 text-blue-400 group-hover:text-blue-300 transition-transform group-hover:translate-x-0.5 ${isRTL ? 'rotate-180' : ''}`} />
+                        </button>
+                      )}
                     </div>
                   </div>
                   
@@ -519,6 +609,88 @@ export default function ReservationsPage() {
           </div>
         )}
       </div>
+
+      {/* Location Modal */}
+      {locationModalOpen && (() => {
+        const reservation = enrichedReservations.find(r => r.id === locationModalOpen)
+        if (!reservation?.event?.social_hub) return null
+        
+        const venue = reservation.event.social_hub
+        
+        return (
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+            <div className="card p-4 sm:p-6 max-w-2xl w-full space-y-4 sm:space-y-6 my-auto">
+              {/* Header */}
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-lg sm:text-xl font-bold text-gradient">
+                    {t('common.venue')} {t('common.address')} {isRTL ? 'و' : '&'} {t('common.location')}
+                  </h2>
+                  <p className="text-sm text-slate-400 mt-1">{venue.name}</p>
+                </div>
+                <button
+                  onClick={() => setLocationModalOpen(null)}
+                  className="btn-ghost p-2 rounded-full hover:bg-slate-700/50"
+                >
+                  <Icon name="close" className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Address */}
+              {venue.address && (
+                <div className="bg-slate-800/60 border border-slate-700/50 rounded-xl p-4">
+                  <div className="flex items-start gap-3">
+                    <Icon name="map-pin" className="w-5 h-5 text-blue-400 flex-shrink-0 mt-0.5" />
+                    <div className="flex-1">
+                      <h3 className="text-sm font-semibold text-slate-300 mb-1">{t('common.address')}</h3>
+                      <p className={`text-sm text-slate-400 ${isRTL ? 'text-right' : 'text-left'}`}>
+                        {venue.address}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Map */}
+              {venue.latitude && venue.longitude ? (
+                <div className="rounded-lg overflow-hidden border border-slate-700/50">
+                  <MapComponent 
+                    venues={[{
+                      id: venue.id,
+                      name: venue.name,
+                      address: venue.address || '',
+                      latitude: venue.latitude,
+                      longitude: venue.longitude,
+                      rating: venue.average_rating,
+                      category: 'venue'
+                    }]}
+                    center={[venue.latitude, venue.longitude]}
+                    zoom={15}
+                    height="300px"
+                    showVenues={true}
+                    favorites={state.favorites}
+                  />
+                </div>
+              ) : (
+                <div className="w-full h-48 bg-slate-800/40 rounded-lg flex items-center justify-center border border-slate-700/50">
+                  <div className="text-center">
+                    <Icon name="map" className="w-12 h-12 text-slate-600 mx-auto mb-2" />
+                    <p className="text-slate-400">{t('pages.venueDetail.locationNotAvailable')}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Close Button */}
+              <button
+                onClick={() => setLocationModalOpen(null)}
+                className="btn-primary w-full"
+              >
+                {t('common.close')}
+              </button>
+            </div>
+          </div>
+        )
+      })()}
     </div>
   )
 }

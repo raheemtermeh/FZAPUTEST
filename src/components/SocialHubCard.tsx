@@ -147,17 +147,19 @@ export default function SocialHubCard({ hub, variant = 'default' }: SocialHubCar
         to={`/venue/${hub.id}`} 
         className="block card-featured hover:bg-slate-800/60 transition-all duration-300 group hover-lift"
       >
-        <div className="relative">
-          <img 
-            src={hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id)} 
-            className="w-full h-48 sm:h-56 md:h-64 object-cover rounded-t-xl transition-transform duration-200 group-hover:scale-105" 
-            alt={hub.name}
-            data-original-src={hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id)}
-            onError={(e) => {
-              // Try 2 times, then hide image if still failing
-              handleImageErrorWithRetry(e, 2, 500)
-            }}
-          />
+      <div className="relative">
+      <div className="w-full aspect-[16/9] overflow-hidden rounded-t-xl">
+        <img 
+          src={hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id)} 
+          className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105" 
+          alt={hub.name}
+          data-original-src={hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id)}
+          onError={(e) => {
+            // Try 2 times, then hide image if still failing
+            handleImageErrorWithRetry(e, 2, 500)
+          }}
+        />
+      </div>
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent rounded-t-xl" />
           
           <button
@@ -228,19 +230,21 @@ export default function SocialHubCard({ hub, variant = 'default' }: SocialHubCar
       className="block card hover:bg-slate-800/60 transition-all duration-300 group hover-lift"
     >
       <div className="relative">
-        <img 
-          src={hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id)} 
-          className="w-full h-40 sm:h-48 object-cover rounded-t-xl transition-transform duration-200 group-hover:scale-105" 
-          alt={hub.name}
-          data-original-src={hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id)}
-          onError={(e) => {
-            const target = e.currentTarget;
-            if (!target.src.includes('placeholder-venue')) {
-              target.src = getDefaultVenueImage(hub.id);
-            }
-          }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent rounded-t-xl" />
+        <div className="w-full h-40 sm:h-48 overflow-hidden rounded-t-xl">
+          <img 
+            src={hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id)} 
+            className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105" 
+            alt={hub.name}
+            data-original-src={hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id)}
+            onError={(e) => {
+              const target = e.currentTarget;
+              if (!target.src.includes('placeholder-venue')) {
+                target.src = getDefaultVenueImage(hub.id);
+              }
+            }}
+          />
+        </div>
+        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent rounded-t-xl pointer-events-none" />
         
         <button
           onClick={handleToggleFavorite}
