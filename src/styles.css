@@ -2,9 +2,61 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Vazir Font Face Declarations */
+@font-face {
+  font-family: 'Vazir';
+  src: url('/fonts/Vazir-Thin.woff2') format('woff2'),
+       url('/fonts/Vazir-Thin.woff') format('woff'),
+       url('/fonts/Vazir-Thin.ttf') format('truetype');
+  font-weight: 100;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Vazir';
+  src: url('/fonts/Vazir-Light.woff2') format('woff2'),
+       url('/fonts/Vazir-Light.woff') format('woff'),
+       url('/fonts/Vazir-Light.ttf') format('truetype');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Vazir';
+  src: url('/fonts/Vazir.woff2') format('woff2'),
+       url('/fonts/Vazir.woff') format('woff'),
+       url('/fonts/Vazir.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Vazir';
+  src: url('/fonts/Vazir-Medium.woff2') format('woff2'),
+       url('/fonts/Vazir-Medium.woff') format('woff'),
+       url('/fonts/Vazir-Medium.ttf') format('truetype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Vazir';
+  src: url('/fonts/Vazir-Bold.woff2') format('woff2'),
+       url('/fonts/Vazir-Bold.woff') format('woff'),
+       url('/fonts/Vazir-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 @layer base {
   body { 
     @apply bg-slate-950 text-slate-100 antialiased;
+    font-family: 'Vazir', sans-serif;
     font-feature-settings: 'rlig' 1, 'calt' 1;
   }
   
@@ -18,11 +70,11 @@
 
   /* RTL Support */
   [dir="rtl"] {
-    font-family: 'Shabnam', 'Inter', 'Vazirmatn', 'Tahoma', 'Arial', sans-serif;
+    font-family: 'Vazir', sans-serif;
   }
 
   [dir="ltr"] {
-    font-family: 'Shabnam', 'Inter', 'Segoe UI', 'Roboto', sans-serif;
+    font-family: 'Vazir', sans-serif;
   }
 
   /* RTL-specific styles */

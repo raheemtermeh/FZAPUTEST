@@ -5,6 +5,7 @@ import { useEnrichedReservations } from '../hooks/useEnrichedReservations'
 import Icon from '../components/Icon'
 import BackButton from '../components/BackButton'
 import MapComponent from '../components/MapComponent'
+import RatingReview from '../components/RatingReview'
 import { useLanguage } from '../contexts/LanguageContext'
 import { formatNumber, formatDate, formatTimeRange24 } from '../utils/persianNumbers'
 import { apiClient } from '../services/apiClient'
@@ -38,6 +39,7 @@ export default function ReservationsPage() {
   const { enrichedReservations, loading: enriching } = useEnrichedReservations()
   const [selectedStatus, setSelectedStatus] = useState<string>('all')
   const [locationModalOpen, setLocationModalOpen] = useState<string | null>(null)
+  const [ratingModalOpen, setRatingModalOpen] = useState<string | null>(null)
 
   // Get status from URL params
   useEffect(() => {
@@ -219,9 +221,6 @@ export default function ReservationsPage() {
             </p>
           </div>
         </div>
-        <NavLink to="/profile" className="btn-ghost p-3 rounded-full hover-scale">
-          <Icon name="user" className="w-5 h-5 sm:w-6 sm:h-6" />
-        </NavLink>
       </div>
 
       {/* Statistics Cards */}
@@ -399,46 +398,63 @@ export default function ReservationsPage() {
                   </div>
                   
                   {/* Action Buttons */}
-                  {(() => {
-                    const effectiveStatus = getEffectiveStatus(reservation)
-                    if (selectedStatus === 'confirmed' && effectiveStatus === 'confirmed' && reservation.status === 'confirmed') {
-                      return (
-                        <button
-                          onClick={async () => {
-                            if (confirm(t('common.confirmCancelReservation'))) {
-                              try {
-                                await apiService.reservations.partialUpdate(reservation.id, { status: 'cancelled' })
-                                dispatch({ type: 'cancel_reservation', reservationId: reservation.id })
-                                if (state.auth.user) {
-                                  try {
-                                    const reservationsData = await apiService.reservations.list({ customer_id: state.auth.user.id }) as any
-                                    dispatch({ type: 'set_reservations', reservations: reservationsData.results || reservationsData })
-                                  } catch (refreshError) {
-                                    console.error('Failed to refresh reservations:', refreshError)
+                  <div className="flex flex-col gap-2">
+                    {(() => {
+                      const effectiveStatus = getEffectiveStatus(reservation)
+                      if (selectedStatus === 'confirmed' && effectiveStatus === 'confirmed' && reservation.status === 'confirmed') {
+                        return (
+                          <button
+                            onClick={async () => {
+                              if (confirm(t('common.confirmCancelReservation'))) {
+                                try {
+                                  await apiService.reservations.partialUpdate(reservation.id, { status: 'cancelled' })
+                                  dispatch({ type: 'cancel_reservation', reservationId: reservation.id })
+                                  if (state.auth.user) {
+                                    try {
+                                      const reservationsData = await apiService.reservations.list({ customer_id: state.auth.user.id }) as any
+                                      dispatch({ type: 'set_reservations', reservations: reservationsData.results || reservationsData })
+                                    } catch (refreshError) {
+                                      console.error('Failed to refresh reservations:', refreshError)
+                                    }
+                                    // Refresh wallet balance after cancellation (refund is processed)
+                                    await fetchWalletBalance()
                                   }
-                                  // Refresh wallet balance after cancellation (refund is processed)
-                                  await fetchWalletBalance()
+                                  alert(t('common.reservationCancelled'))
+                                  if (selectedStatus === 'confirmed') {
+                                    setSelectedStatus('cancelled')
+                                    setSearchParams({ status: 'cancelled' })
+                                  }
+                                } catch (error) {
+                                  console.error('Failed to cancel reservation:', error)
+                                  alert(t('common.failedToCancelReservation'))
                                 }
-                                alert(t('common.reservationCancelled'))
-                                if (selectedStatus === 'confirmed') {
-                                  setSelectedStatus('cancelled')
-                                  setSearchParams({ status: 'cancelled' })
-                                }
-                              } catch (error) {
-                                console.error('Failed to cancel reservation:', error)
-                                alert(t('common.failedToCancelReservation'))
                               }
-                            }
-                          }}
-                          className="btn-ghost btn-sm w-full text-red-400 hover:text-red-300 hover:bg-red-500/10"
-                        >
-                          <Icon name="close" className="w-4 h-4" />
-                          {t('common.cancel')}
-                        </button>
-                      )
-                    }
-                    return null
-                  })()}
+                            }}
+                            className="btn-ghost btn-sm w-full text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                          >
+                            <Icon name="close" className="w-4 h-4" />
+                            {t('common.cancel')}
+                          </button>
+                        )
+                      }
+                      return null
+                    })()}
+                    {(() => {
+                      const effectiveStatus = getEffectiveStatus(reservation)
+                      if (effectiveStatus === 'completed' && reservation.event?.id && reservation.event?.social_hub?.id) {
+                        return (
+                          <button
+                            onClick={() => setRatingModalOpen(reservation.id)}
+                            className="btn-primary btn-sm w-full"
+                          >
+                            <Icon name="star" className="w-4 h-4" />
+                            {t('common.rate')}
+                          </button>
+                        )
+                      }
+                      return null
+                    })()}
+                  </div>
                 </div>
 
                 {/* Desktop/Laptop Layout */}
@@ -602,6 +618,21 @@ export default function ReservationsPage() {
                       }
                       return null
                     })()}
+                    {(() => {
+                      const effectiveStatus = getEffectiveStatus(reservation)
+                      if (effectiveStatus === 'completed' && reservation.event?.id && reservation.event?.social_hub?.id) {
+                        return (
+                          <button
+                            onClick={() => setRatingModalOpen(reservation.id)}
+                            className="btn-primary btn-sm whitespace-nowrap"
+                          >
+                            <Icon name="star" className="w-4 h-4" />
+                            {t('common.rate')}
+                          </button>
+                        )
+                      }
+                      return null
+                    })()}
                   </div>
                 </div>
               </div>
@@ -687,6 +718,24 @@ export default function ReservationsPage() {
               >
                 {t('common.close')}
               </button>
+            </div>
+          </div>
+        )
+      })()}
+
+      {/* Rating Modal */}
+      {ratingModalOpen && (() => {
+        const reservation = enrichedReservations.find(r => r.id === ratingModalOpen)
+        if (!reservation?.event?.id || !reservation?.event?.social_hub?.id) return null
+        
+        return (
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+            <div className="w-full max-w-md">
+              <RatingReview 
+                eventId={reservation.event.id}
+                socialHubId={reservation.event.social_hub.id}
+                onClose={() => setRatingModalOpen(null)} 
+              />
             </div>
           </div>
         )

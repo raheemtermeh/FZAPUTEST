@@ -1,8 +1,10 @@
 import { Outlet, NavLink } from 'react-router-dom'
+import { useEffect, useState } from 'react'
 import Icon from '../components/Icon'
 import { useLanguage } from '../contexts/LanguageContext'
 import { useStore, useCart } from '../state/apiStore'
 import ScrollToTop from '../components/ScrollToTop'
+import { apiService } from '../services/api'
 
 function TabLink({ to, label, icon }: { to: string; label: string; icon: string }) {
   const { t } = useLanguage()
@@ -28,6 +30,27 @@ export default function AppLayout() {
   const { state } = useStore()
   const cartItems = useCart()
   const cartCount = cartItems.length
+  const [unreadCount, setUnreadCount] = useState(0)
+
+  useEffect(() => {
+    if (state.auth.isLoggedIn && state.auth.user) {
+      fetchUnreadCount()
+      // Poll every 30 seconds for new messages
+      const interval = setInterval(fetchUnreadCount, 30000)
+      return () => clearInterval(interval)
+    } else {
+      setUnreadCount(0)
+    }
+  }, [state.auth.isLoggedIn, state.auth.user])
+
+  const fetchUnreadCount = async () => {
+    try {
+      const data = await apiService.support.tickets.getUnreadCount()
+      setUnreadCount(data.unread_count || 0)
+    } catch (err) {
+      console.error('Error fetching unread count:', err)
+    }
+  }
   
   return (
     <div className={`min-h-dvh w-full relative flex flex-col ${isRTL ? 'rtl' : 'ltr'}`}>
@@ -81,10 +104,13 @@ export default function AppLayout() {
             {state.auth.isLoggedIn ? (
               <NavLink 
                 to="/profile" 
-                className="chip inline-flex items-center gap-1 text-xs sm:text-sm hover:scale-105 transition-transform"
+                className="chip inline-flex items-center gap-1 text-xs sm:text-sm hover:scale-105 transition-transform relative"
               >
                 <Icon name="user" className="w-3 h-3 sm:w-4 sm:h-4"/> 
                 <span className="hidden xs:inline">{state.auth.user?.f_name || t('common.profile')}</span>
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-red-500 rounded-full w-2 h-2"></span>
+                )}
               </NavLink>
             ) : (
               <NavLink 

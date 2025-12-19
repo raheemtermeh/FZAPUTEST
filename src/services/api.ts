@@ -182,6 +182,7 @@ export interface SupportTicket {
   updated_at: string
   comments: TicketComment[]
   comment_count: number
+  last_read_at?: string | null
 }
 
 // API Response types
@@ -491,6 +492,16 @@ export const apiService = {
           ttl: 1 * 60 * 1000, // 1 minute
           tags: ['support', 'support_stats'],
         }),
+      
+      getUnreadCount: () => 
+        apiClient.get<{ unread_count: number }>('/support/tickets/unread-count/', undefined, {
+          enabled: true,
+          ttl: 30 * 1000, // 30 seconds
+          tags: ['support', 'support_unread_count'],
+        }),
+      
+      markAsRead: (ticketId: string) => 
+        apiClient.post(`/support/tickets/${ticketId}/mark-as-read/`, {}, ['support', `support_ticket_${ticketId}`, 'support_tickets']),
     },
   },
 }

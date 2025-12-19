@@ -12,6 +12,7 @@ import { formatPersianCurrency, formatPersianNumber, formatNumber, formatCurrenc
 import { formatEventDate } from '../utils/solarHijriCalendar'
 import SolarHijriDatePicker from '../components/SolarHijriDatePicker'
 import { apiClient } from '../services/apiClient'
+import { apiService } from '../services/api'
 import { isTicketSalesClosed, shouldShowEventAsCompleted, shouldShowEventAsCancelled, getCorrectEventStatus, isEventCompleted, isEventCancelled } from '../utils/eventStatusUpdater'
 
 export default function ProfilePage() {
@@ -38,6 +39,28 @@ export default function ProfilePage() {
   const [originalPhoneNumber, setOriginalPhoneNumber] = useState('')
   const [showSuccessMessage, setShowSuccessMessage] = useState(false)
   const [showSettingsModal, setShowSettingsModal] = useState(false)
+  const [unreadCount, setUnreadCount] = useState(0)
+  
+  // Fetch unread count for support tickets
+  useEffect(() => {
+    if (state.auth.isLoggedIn && state.auth.user) {
+      fetchUnreadCount()
+      // Poll every 30 seconds for new messages
+      const interval = setInterval(fetchUnreadCount, 30000)
+      return () => clearInterval(interval)
+    } else {
+      setUnreadCount(0)
+    }
+  }, [state.auth.isLoggedIn, state.auth.user])
+
+  const fetchUnreadCount = async () => {
+    try {
+      const data = await apiService.support.tickets.getUnreadCount()
+      setUnreadCount(data.unread_count || 0)
+    } catch (err) {
+      console.error('Error fetching unread count:', err)
+    }
+  }
   
   // Compute original phone digits (10 digits) from stored number
   const originalDigits = useMemo(() => {
@@ -826,15 +849,17 @@ export default function ProfilePage() {
           )}
 
           {/* Edit Profile Button */}
-          <div className="mt-6">
-            <button 
-              onClick={() => setIsEditing(true)}
-              className="btn-primary w-full py-4 text-lg font-semibold"
-            >
-              <Icon name="edit" className="w-5 h-5" />
-              <span>{t('common.editProfile')}</span>
-            </button>
-          </div>
+          {!isEditing && (
+            <div className="mt-6">
+              <button 
+                onClick={() => setIsEditing(true)}
+                className="btn-primary w-full py-4 text-lg font-semibold"
+              >
+                <Icon name="edit" className="w-5 h-5" />
+                <span>{t('common.editProfile')}</span>
+              </button>
+            </div>
+          )}
 
           {/* Settings and Support Buttons */}
           <div className="mt-4 grid grid-cols-2 gap-3">
@@ -847,10 +872,15 @@ export default function ProfilePage() {
             </button>
             <NavLink
               to="/support"
-              className="btn-secondary w-full py-4 text-lg font-semibold flex items-center justify-center gap-2"
+              className="btn-secondary w-full py-4 text-lg font-semibold flex items-center justify-center gap-2 relative"
             >
               <Icon name="phone" className="w-5 h-5" />
               <span>{t('common.support') || 'Support'}</span>
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
+              )}
             </NavLink>
           </div>
 
