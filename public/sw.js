@@ -1,5 +1,5 @@
 const CACHE_NAME = 'funzone-cache-v1'
-const OFFLINE_URLS = ['/', '/index.html']
+const OFFLINE_URLS = ['./', 'index.html']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -25,9 +25,15 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event
+  const url = new URL(request.url)
 
   // Only handle GET requests
   if (request.method !== 'GET') {
+    return
+  }
+
+  // Skip non-http/https requests (e.g. chrome-extension)
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     return
   }
 
@@ -49,13 +55,16 @@ self.addEventListener('fetch', (event) => {
           }
 
           const responseToCache = networkResponse.clone()
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(request, responseToCache)
-          })
+          caches
+            .open(CACHE_NAME)
+            .then((cache) => cache.put(request, responseToCache))
+            .catch(() => {
+              // Ignore cache put failures; serve the network response
+            })
 
           return networkResponse
         })
-        .catch(() => caches.match('/index.html'))
+        .catch(() => caches.match('index.html'))
     })
   )
 })
