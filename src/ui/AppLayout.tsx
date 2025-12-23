@@ -12,10 +12,9 @@ function TabLink({ to, label, icon }: { to: string; label: string; icon: string 
     <NavLink
       to={to}
       className={({ isActive }) =>
-        `flex flex-col items-center justify-center gap-1 px-2 sm:px-3 py-2 rounded-xl transition-all duration-200 ${
-          isActive 
-            ? 'text-white bg-gradient-to-r from-purple-500/20 to-teal-500/20 shadow-glow' 
-            : 'text-slate-400 hover:text-slate-300 hover:bg-slate-800/40'
+        `flex flex-col items-center justify-center gap-1 px-2 sm:px-3 py-2 rounded-xl transition-all duration-200 ${isActive
+          ? 'text-white bg-gradient-to-r from-purple-500/20 to-teal-500/20 shadow-glow'
+          : 'text-slate-400 hover:text-slate-300 hover:bg-slate-800/40'
         }`
       }
     >
@@ -31,6 +30,8 @@ export default function AppLayout() {
   const cartItems = useCart()
   const cartCount = cartItems.length
   const [unreadCount, setUnreadCount] = useState(0)
+  const [installPromptEvent, setInstallPromptEvent] = useState<any | null>(null)
+  const [isAppInstalled, setIsAppInstalled] = useState(false)
 
   useEffect(() => {
     if (state.auth.isLoggedIn && state.auth.user) {
@@ -43,6 +44,36 @@ export default function AppLayout() {
     }
   }, [state.auth.isLoggedIn, state.auth.user])
 
+  // Handle PWA install prompt
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (event: any) => {
+      event.preventDefault()
+      setInstallPromptEvent(event)
+    }
+
+    const handleAppInstalled = () => {
+      setIsAppInstalled(true)
+      setInstallPromptEvent(null)
+    }
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+    window.addEventListener('appinstalled', handleAppInstalled)
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+      window.removeEventListener('appinstalled', handleAppInstalled)
+    }
+  }, [])
+
+  const handleInstallClick = async () => {
+    if (!installPromptEvent) return
+    installPromptEvent.prompt()
+    const choiceResult = await installPromptEvent.userChoice
+    if (choiceResult.outcome === 'accepted') {
+      setInstallPromptEvent(null)
+    }
+  }
+
   const fetchUnreadCount = async () => {
     try {
       const data = await apiService.support.tickets.getUnreadCount()
@@ -51,7 +82,7 @@ export default function AppLayout() {
       console.error('Error fetching unread count:', err)
     }
   }
-  
+
   return (
     <div className={`min-h-dvh w-full relative flex flex-col ${isRTL ? 'rtl' : 'ltr'}`}>
       <ScrollToTop />
@@ -60,11 +91,11 @@ export default function AppLayout() {
         <div className="glass-card px-3 sm:px-4 md:px-6 py-2 sm:py-3 flex items-center justify-between">
           {/* Left side - Reservation Cart and Filter */}
           <div className={`flex items-center gap-1 sm:gap-2 md:gap-3 ${isRTL ? 'flex-row-reverse' : ''}`}>
-            <NavLink 
-              to="/cart" 
+            <NavLink
+              to="/cart"
               className="chip inline-flex items-center gap-1 text-xs sm:text-sm hover:scale-105 transition-transform relative"
             >
-              <Icon name="cart" className="w-3 h-3 sm:w-4 sm:h-4"/> 
+              <Icon name="cart" className="w-3 h-3 sm:w-4 sm:h-4" />
               <span className="hidden xs:inline">{t('common.myCart') || 'Cart'}</span>
               {cartCount > 0 && (
                 <span className="absolute -top-1 -right-1 bg-purple-500 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
@@ -72,52 +103,61 @@ export default function AppLayout() {
                 </span>
               )}
             </NavLink>
-            <NavLink 
-              to="/filters" 
+            <NavLink
+              to="/filters"
               className="chip inline-flex items-center gap-1 text-xs sm:text-sm hover:scale-105 transition-transform"
             >
-              <Icon name="filter" className="w-3 h-3 sm:w-4 sm:h-4"/> 
+              <Icon name="filter" className="w-3 h-3 sm:w-4 sm:h-4" />
               <span className="hidden xs:inline">{t('common.filters')}</span>
             </NavLink>
           </div>
-          
+
           {/* Center - Logo */}
           <div className="flex items-center">
-            <img 
-              src="/logo.png" 
-              alt="Funzone" 
+            <img
+              src="/logo.png"
+              alt="Funzone"
               className="h-8 sm:h-10 md:h-12 lg:h-14 w-auto object-contain"
             />
           </div>
-          
-          {/* Right side - Wallet and Login/Profile */}
+
+          {/* Right side - Install PWA, Wallet and Login/Profile */}
           <div className={`flex items-center gap-1 sm:gap-2 md:gap-3 ${isRTL ? 'flex-row-reverse' : ''}`}>
+            {!isAppInstalled && installPromptEvent && (
+              <button
+                onClick={handleInstallClick}
+                className="hidden xs:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 text-white text-xs sm:text-sm font-semibold shadow-glow hover:scale-105 transition-transform"
+              >
+                <span>⬇️</span>
+                <span> {t('common.install')} </span>
+              </button>
+            )}
             {state.auth.isLoggedIn && (
-              <NavLink 
-                to="/wallet" 
+              <NavLink
+                to="/wallet"
                 className="chip inline-flex items-center gap-1 text-xs sm:text-sm hover:scale-105 transition-transform"
               >
-                <Icon name="wallet" className="w-3 h-3 sm:w-4 sm:h-4"/> 
+                <Icon name="wallet" className="w-3 h-3 sm:w-4 sm:h-4" />
                 <span className="hidden xs:inline">{t('wallet.wallet')}</span>
               </NavLink>
             )}
             {state.auth.isLoggedIn ? (
-              <NavLink 
-                to="/profile" 
+              <NavLink
+                to="/profile"
                 className="chip inline-flex items-center gap-1 text-xs sm:text-sm hover:scale-105 transition-transform relative"
               >
-                <Icon name="user" className="w-3 h-3 sm:w-4 sm:h-4"/> 
+                <Icon name="user" className="w-3 h-3 sm:w-4 sm:h-4" />
                 <span className="hidden xs:inline">{state.auth.user?.f_name || t('common.profile')}</span>
                 {unreadCount > 0 && (
                   <span className="absolute -top-1 -right-1 bg-red-500 rounded-full w-2 h-2"></span>
                 )}
               </NavLink>
             ) : (
-              <NavLink 
-                to="/login" 
+              <NavLink
+                to="/login"
                 className="chip inline-flex items-center gap-1 text-xs sm:text-sm hover:scale-105 transition-transform"
               >
-                <Icon name="login" className="w-3 h-3 sm:w-4 sm:h-4"/> 
+                <Icon name="login" className="w-3 h-3 sm:w-4 sm:h-4" />
                 <span className="hidden xs:inline">{t('common.login')}</span>
               </NavLink>
             )}
