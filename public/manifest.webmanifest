@@ -4,7 +4,7 @@
   "description": "FunZone یک سوپر اپلیکیشن رویداد و تفریح است؛ از کشف لوکیشن‌های خفن تا رزرو سریع، کیف پول، پیشنهادهای شخصی‌سازی‌شده و تجربه‌ای بدون دردسر برای گذراندن وقت باحال با دوست‌هات.",
   "lang": "fa-IR",
   "dir": "rtl",
-  "start_url": "/?source=pwa",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
