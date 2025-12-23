@@ -45,6 +45,7 @@
     "select": "Select",
     "all": "All",
     "none": "None",
+    "install": "install",
     "optional": "Optional",
     "min": "Min",
     "max": "Max",
