@@ -1,5 +1,5 @@
 const CACHE_NAME = 'funzone-cache-v1'
-const OFFLINE_URLS = ['/', '/index.html']
+const OFFLINE_URLS = ['./', 'index.html']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -64,7 +64,7 @@ self.addEventListener('fetch', (event) => {
 
           return networkResponse
         })
-        .catch(() => caches.match('/index.html'))
+        .catch(() => caches.match('index.html'))
     })
   )
 })
