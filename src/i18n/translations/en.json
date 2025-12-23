@@ -606,10 +606,14 @@
       "removeFromFavorites": "Remove from Favorites",
       "tabs": {
         "events": "Events",
+        "menu": "Menu",
         "reviews": "Reviews",
         "photos": "Photos",
         "info": "Info"
       },
+      "menuTitle": "Menu",
+      "noMenuAvailable": "No menu photos available",
+      "openMenuImage": "Open menu image",
       "monday": "Monday",
       "tuesday": "Tuesday",
       "wednesday": "Wednesday",
