@@ -83,7 +83,29 @@ export default function ProfilePage() {
     avatar: ''
   })
   const [showAvatarSelector, setShowAvatarSelector] = useState(false)
-  const availableAvatars = ['avatar1.jpg', 'avatar2.jpg', 'avatar3.jpg', 'avatar4.jpg']
+  const availableAvatars = [
+    '5927198406747032636.jpg',
+    '5927198406747032637.jpg',
+    '5927198406747032638.jpg',
+    '5927198406747032639.jpg',
+    '5927198406747032640.jpg',
+    '5927198406747032641.jpg',
+    '5927198406747032642.jpg',
+    '5927198406747032643.jpg',
+    '5927198406747032644.jpg',
+    '5927198406747032645.jpg',
+    '5927198406747032646.jpg',
+    '5927198406747032647.jpg',
+    '5927198406747032648.jpg',
+    '5927198406747032649.jpg',
+    '5927198406747032650.jpg',
+    '5927198406747032651.jpg',
+    '5927198406747032653.jpg',
+    '5927198406747032654.jpg',
+    '5927198406747032655.jpg',
+    '5927198406747032656.jpg',
+    '5929319308842437604.jpg'
+  ]
 
   // Handle hash navigation to favorites tab
   useEffect(() => {
@@ -512,33 +534,49 @@ export default function ProfilePage() {
                     </button>
                   </div>
                   {showAvatarSelector && (
-                    <div className="mt-3 grid grid-cols-3 gap-2 max-w-[180px]">
-                      {availableAvatars.map((avatar) => (
-                        <button
-                          key={avatar}
-                          type="button"
-                          onClick={() => {
-                            setFormData(prev => ({ ...prev, avatar }))
-                            setShowAvatarSelector(false)
-                          }}
-                          className={`relative w-full aspect-square rounded-md overflow-hidden border-2 transition-all ${
-                            formData.avatar === avatar 
-                              ? 'border-purple-500 ring-1 ring-purple-500/50' 
-                              : 'border-slate-600 hover:border-purple-400'
-                          }`}
-                        >
-                          <img 
-                            src={`/avatars/${avatar}`} 
-                            alt={avatar} 
-                            className="w-full h-full object-cover"
-                          />
-                          {formData.avatar === avatar && (
-                            <div className="absolute inset-0 bg-purple-500/20 flex items-center justify-center">
-                              <Icon name="check" className="w-4 h-4 text-white" />
-                            </div>
-                          )}
-                        </button>
-                      ))}
+                    <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50" onClick={() => setShowAvatarSelector(false)}>
+                      <div className="bg-slate-800 rounded-lg p-4 sm:p-6 max-w-2xl w-full max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-between mb-4">
+                          <h3 className="text-lg sm:text-xl font-bold text-white">{t('common.selectAvatar') || 'Select Avatar'}</h3>
+                          <button
+                            type="button"
+                            onClick={() => setShowAvatarSelector(false)}
+                            className="text-slate-400 hover:text-white transition-colors"
+                          >
+                            <Icon name="close" className="w-6 h-6" />
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-7 gap-3">
+                          {availableAvatars.map((avatar) => (
+                            <button
+                              key={avatar}
+                              type="button"
+                              onClick={() => {
+                                setFormData(prev => ({ ...prev, avatar }))
+                                setShowAvatarSelector(false)
+                              }}
+                              className={`relative w-full aspect-square rounded-lg overflow-hidden border-2 transition-all hover:scale-105 ${
+                                formData.avatar === avatar 
+                                  ? 'border-purple-500 ring-2 ring-purple-500/50 shadow-lg shadow-purple-500/30' 
+                                  : 'border-slate-600 hover:border-purple-400'
+                              }`}
+                            >
+                              <img 
+                                src={`/avatars/${avatar}`} 
+                                alt={avatar} 
+                                className="w-full h-full object-cover"
+                              />
+                              {formData.avatar === avatar && (
+                                <div className="absolute inset-0 bg-purple-500/30 flex items-center justify-center">
+                                  <div className="w-6 h-6 bg-purple-500 rounded-full flex items-center justify-center">
+                                    <Icon name="check" className="w-4 h-4 text-white" />
+                                  </div>
+                                </div>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>

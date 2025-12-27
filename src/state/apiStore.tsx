@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useMemo, useReducer, useEffect } from 'react'
+import React, { createContext, useContext, useMemo, useReducer, useEffect, useRef } from 'react'
 import { apiService, apiUtils, type Customer, type SocialHub, type Event, type EventCategory, type Reservation, type Rating, type Comment } from '../services/api'
 import { apiClient } from '../services/apiClient'
 
@@ -437,30 +437,46 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [state.cart])
 
   // Load initial data from API
+  // Use refs to track loading state and prevent multiple concurrent loads
+  const dataLoadedUserIdRef = useRef<string | undefined>(undefined)
+  const isLoadingRef = useRef(false)
+  
   useEffect(() => {
+    const currentUserId = state.auth.user?.id
+    
+    // Skip if already loading
+    if (isLoadingRef.current) return
+    
+    // Skip if data already loaded for this user
+    if (dataLoadedUserIdRef.current === currentUserId) return
+    
     const loadInitialData = async () => {
+      // Set loading flag to prevent concurrent loads
+      isLoadingRef.current = true
+      
       try {
-        // Load events (all pages)
-        dispatch({ type: 'set_loading', key: 'events', value: true })
-        
-        const events = await apiUtils.getAllEvents()
-        dispatch({ type: 'set_events', events: events })
-        dispatch({ type: 'set_loading', key: 'events', value: false })
-        
-        // Clean up stale reservations after loading events
-        dispatch({ type: 'cleanup_stale_reservations' })
-      } catch (error) {
-        // Use local data as fallback
         try {
-          const { events } = await import('../data/events')
-          dispatch({ type: 'set_events', events: events as any })
+          // Load events (all pages)
+          dispatch({ type: 'set_loading', key: 'events', value: true })
+          
+          const events = await apiUtils.getAllEvents()
+          dispatch({ type: 'set_events', events: events })
           dispatch({ type: 'set_loading', key: 'events', value: false })
-          dispatch({ type: 'set_error', key: 'events', value: null })
-        } catch (importError) {
-          dispatch({ type: 'set_loading', key: 'events', value: false })
-          dispatch({ type: 'set_error', key: 'events', value: 'Failed to load events' })
+          
+          // Clean up stale reservations after loading events
+          dispatch({ type: 'cleanup_stale_reservations' })
+        } catch (error) {
+          // Use local data as fallback
+          try {
+            const { events } = await import('../data/events')
+            dispatch({ type: 'set_events', events: events as any })
+            dispatch({ type: 'set_loading', key: 'events', value: false })
+            dispatch({ type: 'set_error', key: 'events', value: null })
+          } catch (importError) {
+            dispatch({ type: 'set_loading', key: 'events', value: false })
+            dispatch({ type: 'set_error', key: 'events', value: 'Failed to load events' })
+          }
         }
-      }
 
       try {
         // Load social hubs (all pages)
@@ -559,11 +575,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         dispatch({ type: 'set_error', key: 'eventCategories', value: null })
       }
 
-      // Reservations are loaded during auth restore, no need to load them again here
+        // Reservations are loaded during auth restore, no need to load them again here
+        
+        // Mark as loaded for this user
+        dataLoadedUserIdRef.current = currentUserId
+      } finally {
+        // Always reset loading flag, even if there was an error
+        isLoadingRef.current = false
+      }
     }
 
     loadInitialData()
-  }, [state.auth.user])
+  }, [state.auth.user?.id])
 
   const value = useMemo(() => ({ state, dispatch }), [state])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
