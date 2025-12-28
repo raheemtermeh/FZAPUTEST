@@ -281,17 +281,43 @@ export default function ReviewsList({ eventId, socialHubId }: ReviewsListProps) 
                               پاسخ مالک:
                             </h5>
                             {review.replies.map((reply) => {
-                              const replyFullName = reply.customer?.f_name && reply.customer?.l_name
-                                ? `${reply.customer.f_name} ${reply.customer.l_name}`
-                                : reply.customer?.username || 'مالک'
+                              // Check if this is an owner reply (role_name === 'owner')
+                              const isOwnerReply = reply.customer?.role_name === 'owner'
+                              
+                              // For owner replies, use owner information from social_hub.owner (actual owner UUID)
+                              // For customer replies, use customer information
+                              let replyFullName: string
+                              let replyAvatar: string | undefined
+                              let replyInitial: string
+                              
+                              if (isOwnerReply && reply.social_hub?.owner) {
+                                // Use actual owner information from social_hub.owner (by UUID)
+                                const owner = reply.social_hub.owner
+                                if (owner.f_name && owner.l_name) {
+                                  replyFullName = `${owner.f_name} ${owner.l_name}`
+                                } else {
+                                  replyFullName = owner.username || 'مالک'
+                                }
+                                replyAvatar = owner.avatar
+                                replyInitial = replyFullName[0]?.toUpperCase() || 'O'
+                              } else {
+                                // Use customer information for regular customer replies
+                                if (reply.customer?.f_name && reply.customer?.l_name) {
+                                  replyFullName = `${reply.customer.f_name} ${reply.customer.l_name}`
+                                } else {
+                                  replyFullName = reply.customer?.username || 'مالک'
+                                }
+                                replyAvatar = reply.customer?.avatar
+                                replyInitial = replyFullName[0]?.toUpperCase() || 'U'
+                              }
                               
                               return (
-                                <div key={reply.id} className="bg-slate-700/50 p-3 rounded-lg ml-4">
-                                  <div className="flex items-center gap-2 mb-2">
-                                    <div className="relative w-8 h-8 rounded-full bg-gradient-to-r from-purple-500 to-teal-500 flex items-center justify-center flex-shrink-0 overflow-hidden">
-                                      {reply.customer?.avatar ? (
+                                <div key={reply.id} className="bg-slate-700/50 p-2.5 rounded-lg ml-4">
+                                  <div className="flex items-center gap-1.5 mb-1.5">
+                                    <div className="relative w-6 h-6 rounded-full bg-gradient-to-r from-purple-500 to-teal-500 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                                      {replyAvatar ? (
                                         <img 
-                                          src={`/avatars/${reply.customer.avatar}`} 
+                                          src={`/avatars/${replyAvatar}`} 
                                           alt={replyFullName} 
                                           className="w-full h-full object-cover"
                                           onError={(e) => {
@@ -300,26 +326,26 @@ export default function ReviewsList({ eventId, socialHubId }: ReviewsListProps) 
                                             const parent = target.parentElement
                                             if (parent) {
                                               const fallback = document.createElement('span')
-                                              fallback.className = 'text-white text-xs font-semibold'
-                                              fallback.textContent = replyFullName[0]?.toUpperCase() || 'O'
+                                              fallback.className = 'text-white text-[10px] font-semibold'
+                                              fallback.textContent = replyInitial
                                               parent.appendChild(fallback)
                                             }
                                           }}
                                         />
                                       ) : (
-                                        <span className="text-white text-xs font-semibold">
-                                          {replyFullName[0]?.toUpperCase() || 'O'}
+                                        <span className="text-white text-[10px] font-semibold">
+                                          {replyInitial}
                                         </span>
                                       )}
                                     </div>
-                                    <span className="text-responsive-xs font-medium text-purple-400">
+                                    <span className="text-[11px] font-medium text-purple-400">
                                       {replyFullName}
                                     </span>
-                                    <span className="text-responsive-xs text-slate-400">
+                                    <span className="text-[10px] text-slate-400">
                                       {formatSolarHijriDate(reply.created_at, 'YYYY/MM/DD')}
                                     </span>
                                   </div>
-                                  <p className="text-responsive-sm text-slate-300 break-words">{reply.comment}</p>
+                                  <p className="text-sm text-slate-300 break-words leading-relaxed">{reply.comment}</p>
                                 </div>
                               )
                             })}
