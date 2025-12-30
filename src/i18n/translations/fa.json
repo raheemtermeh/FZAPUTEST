@@ -264,6 +264,7 @@
     "editProfile": "ویرایش پروفایل",
     "profilePicture": "تصویر پروفایل",
     "changeAvatar": "تغییر آواتار",
+    "selectAvatar": "انتخاب آواتار",
     "startExploringEventsAndMakeFirstReservation": "شروع به کاوش رویدادها کنید و اولین رزرو خود را انجام دهید",
     "noFavoritesYet": "هنوز علاقه‌مندی‌ای وجود ندارد",
     "discoverAmazingVenuesAndAddFavorites": "کافه‌های شگفت‌انگیز را کشف کنید و آن‌ها را به علاقه‌مندی‌ها اضافه کنید",
@@ -580,7 +581,18 @@
       "messageToSupport": "پیام به تیم پشتیبانی",
       "sendMessageToSupport": "ارسال پیام به تیم پشتیبانی",
       "sendMessage": "ارسال پیام",
-      "ticketClosedNoComments": "این تیکت بسته شده است. دیگر نمی‌توانید نظر اضافه کنید."
+      "ticketClosedNoComments": "این تیکت بسته شده است. دیگر نمی‌توانید نظر اضافه کنید.",
+      "uploadPhoto": "آپلود عکس",
+      "clickToUpload": "برای آپلود عکس کلیک کنید",
+      "uploadPhotos": "آپلود عکس‌ها",
+      "uploadedImages": "عکس‌های آپلود شده",
+      "previewImage": "پیش‌نمایش عکس",
+      "removeImage": "حذف عکس",
+      "imageUploadFailed": "آپلود عکس‌ها ناموفق بود. لطفاً دوباره تلاش کنید.",
+      "imageUploadError": "برخی فایل‌ها رد شدند. لطفاً اطمینان حاصل کنید که همه فایل‌ها عکس هستند و کمتر از 10 مگابایت هستند.",
+      "loadingImages": "در حال بارگذاری عکس‌ها...",
+      "noImagesUploaded": "عکسی آپلود نشده",
+      "optional": "اختیاری"
     },
     "venueDetail": {
       "venueNotFound": "کافه یافت نشد",

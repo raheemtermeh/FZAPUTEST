@@ -262,6 +262,7 @@
     "editProfile": "Edit Profile",
     "profilePicture": "Profile Picture",
     "changeAvatar": "Change Avatar",
+    "selectAvatar": "Select Avatar",
     "pending": "Pending",
     "startExploringEventsAndMakeFirstReservation": "Start exploring events and make your first reservation",
     "noFavoritesYet": "No favorites yet",
@@ -533,7 +534,18 @@
       "messageToSupport": "Message to Support Team",
       "sendMessageToSupport": "Send Message to Support Team",
       "sendMessage": "Send Message",
-      "ticketClosedNoComments": "This ticket is closed. You cannot add comments anymore."
+      "ticketClosedNoComments": "This ticket is closed. You cannot add comments anymore.",
+      "uploadPhoto": "Upload Photo",
+      "clickToUpload": "Click to upload photos",
+      "uploadPhotos": "Upload Photos",
+      "uploadedImages": "Uploaded Images",
+      "previewImage": "Preview Image",
+      "removeImage": "Remove Image",
+      "imageUploadFailed": "Failed to upload images. Please try again.",
+      "imageUploadError": "Some files were skipped. Please ensure all files are images under 10MB.",
+      "loadingImages": "Loading images...",
+      "noImagesUploaded": "No images uploaded",
+      "optional": "Optional"
     },
     "venueDetail": {
       "venueNotFound": "Venue not found",

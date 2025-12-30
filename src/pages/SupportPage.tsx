@@ -5,6 +5,7 @@ import { useStore } from '../state/apiStore'
 import BackButton from '../components/BackButton'
 import { apiService, SupportTicket, TicketComment } from '../services/api'
 import { formatDate } from '../utils/persianNumbers'
+import { ImageUploadService } from '../services/imageUploadService'
 
 export default function SupportPage() {
   const { t, isRTL, language } = useLanguage()
@@ -28,6 +29,7 @@ export default function SupportPage() {
   const [uploadedFiles, setUploadedFiles] = useState<File[]>([])
   const [previewImages, setPreviewImages] = useState<string[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
+  const [ticketImages, setTicketImages] = useState<{ [ticketId: string]: string[] }>({})
 
   // Fetch tickets from API
   useEffect(() => {
@@ -74,6 +76,13 @@ export default function SupportPage() {
     try {
       const ticket = await apiService.support.tickets.get(ticketId)
       setSelectedTicket(ticket)
+      
+      // Load images from localStorage for this ticket
+      const storedImages = JSON.parse(localStorage.getItem(`support_${ticketId}_images`) || '[]')
+      if (storedImages.length > 0) {
+        setTicketImages(prev => ({ ...prev, [ticketId]: storedImages }))
+      }
+      
       // Mark ticket as read when viewing
       try {
         await apiService.support.tickets.markAsRead(ticketId)
@@ -132,25 +141,15 @@ export default function SupportPage() {
     })
     
     if (validFiles.length !== files.length) {
-      alert('Some files were skipped. Please ensure all files are images under 10MB.')
+      alert(t('pages.support.imageUploadError'))
     }
     
-    // Store files for upload
+    // Store files for upload (File objects in state)
     setUploadedFiles(prev => [...prev, ...validFiles])
     
     // Create preview URLs
     const newPreviews = validFiles.map(file => URL.createObjectURL(file))
     setPreviewImages(prev => [...prev, ...newPreviews])
-    
-    // Save to localStorage for persistence
-    const storedImages = JSON.parse(localStorage.getItem('support_ticket_images') || '[]')
-    const newStoredImages = [...storedImages, ...validFiles.map(file => ({
-      name: file.name,
-      size: file.size,
-      type: file.type,
-      lastModified: file.lastModified
-    }))]
-    localStorage.setItem('support_ticket_images', JSON.stringify(newStoredImages))
   }
 
   // Remove photo
@@ -165,11 +164,6 @@ export default function SupportPage() {
       URL.revokeObjectURL(prev[index])
       return newPreviews
     })
-    
-    // Update localStorage
-    const storedImages = JSON.parse(localStorage.getItem('support_ticket_images') || '[]')
-    const updatedStoredImages = storedImages.filter((_: any, i: number) => i !== index)
-    localStorage.setItem('support_ticket_images', JSON.stringify(updatedStoredImages))
   }
 
   const handleCreateTicket = async () => {
@@ -185,6 +179,7 @@ export default function SupportPage() {
       setCreatingTicket(true)
       setError(null)
       
+      // Create ticket first to get the ticket ID
       const createdTicket = await apiService.support.tickets.create({
         title: newTicket.title,
         description: newTicket.description,
@@ -192,12 +187,34 @@ export default function SupportPage() {
         priority: newTicket.priority
       })
 
-      // Save images to localStorage with ticket ID
+      // Upload images with ticket ID in tags/description
+      let uploadedImageUrls: string[] = []
       if (uploadedFiles.length > 0) {
-        const storedImages = JSON.parse(localStorage.getItem('support_ticket_images') || '[]')
-        localStorage.setItem(`support_${createdTicket.id}_images`, JSON.stringify(storedImages))
-        // Clear the temporary storage
-        localStorage.removeItem('support_ticket_images')
+        try {
+          const imageUploadService = new ImageUploadService()
+          const uploadPromises = uploadedFiles.map(file => 
+            imageUploadService.uploadImage(file, {
+              imageType: 'document',
+              title: `Support Ticket - ${file.name}`,
+              description: `Image uploaded with support ticket ${createdTicket.id}`,
+              tags: ['support_ticket'],
+              relatedTicketId: createdTicket.id,
+              isPublic: false
+            })
+          )
+          
+          const uploadResults = await Promise.all(uploadPromises)
+          uploadedImageUrls = uploadResults.map(result => result.original_file || result.original_url || result.thumbnail || '')
+        } catch (uploadError) {
+          console.error('Error uploading images:', uploadError)
+          setError(t('pages.support.imageUploadFailed'))
+          return
+        }
+      }
+
+      // Save image URLs to localStorage with ticket ID
+      if (uploadedImageUrls.length > 0) {
+        localStorage.setItem(`support_${createdTicket.id}_images`, JSON.stringify(uploadedImageUrls))
       }
 
       // Add new ticket to the tickets array
@@ -692,7 +709,7 @@ export default function SupportPage() {
             <div className="space-y-2">
               <label className="flex items-center gap-2 text-sm font-medium text-slate-300">
                 <span className="w-5 h-5 rounded-full bg-teal-500/20 flex items-center justify-center text-xs">5</span>
-                {t('pages.support.uploadPhoto') || 'Upload Photo'} <span className="text-slate-500 text-xs">(Optional)</span>
+                {t('pages.support.uploadPhoto')} <span className="text-slate-500 text-xs">({t('pages.support.optional')})</span>
               </label>
               <div className="space-y-3">
                 <input
@@ -709,7 +726,7 @@ export default function SupportPage() {
                 >
                   <span className="text-2xl">📷</span>
                   <span className="text-sm text-slate-400">
-                    {t('pages.support.clickToUpload') || 'Click to upload photos'}
+                    {t('pages.support.clickToUpload')}
                   </span>
                 </label>
                 
@@ -720,7 +737,7 @@ export default function SupportPage() {
                       <div key={index} className="relative group">
                         <img
                           src={preview}
-                          alt={`Preview ${index + 1}`}
+                          alt={t('pages.support.previewImage')}
                           className="w-full h-24 object-cover rounded-lg"
                         />
                         <button
@@ -791,6 +808,28 @@ export default function SupportPage() {
                   </h3>
                   <p className="text-slate-400">{selectedTicket.description}</p>
                 </div>
+
+                {/* Display Uploaded Images */}
+                {ticketImages[selectedTicket.id] && ticketImages[selectedTicket.id].length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-semibold text-slate-300 flex items-center gap-2">
+                      <span>📷</span>
+                      {t('pages.support.uploadedImages')}
+                    </h4>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      {ticketImages[selectedTicket.id].map((imageUrl, index) => (
+                        <div key={index} className="relative group">
+                          <img
+                            src={imageUrl}
+                            alt={`Upload ${index + 1}`}
+                            className="w-full h-24 object-cover rounded-lg cursor-pointer hover:opacity-80 transition-opacity"
+                            onClick={() => window.open(imageUrl, '_blank')}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 
                 <div className="flex flex-wrap gap-4 text-sm">
                   <div className="flex items-center gap-2">

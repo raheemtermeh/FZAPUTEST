@@ -1,5 +1,5 @@
 import { Outlet, NavLink } from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import Icon from '../components/Icon'
 import { useLanguage } from '../contexts/LanguageContext'
 import { useStore, useCart } from '../state/apiStore'
@@ -24,6 +24,10 @@ function TabLink({ to, label, icon }: { to: string; label: string; icon: string 
   )
 }
 
+// Cache for unread count to prevent excessive API calls
+let unreadCountCache: { value: number; timestamp: number } | null = null
+const CACHE_DURATION = 30000 // 30 seconds
+
 export default function AppLayout() {
   const { t, isRTL } = useLanguage()
   const { state } = useStore()
@@ -32,17 +36,82 @@ export default function AppLayout() {
   const [unreadCount, setUnreadCount] = useState(0)
   const [installPromptEvent, setInstallPromptEvent] = useState<any | null>(null)
   const [isAppInstalled, setIsAppInstalled] = useState(false)
+  const userIdRef = useRef<string | number | undefined>(undefined)
+  const intervalRef = useRef<number | null>(null)
+  const lastFetchRef = useRef<number>(0)
+  const inFlightRef = useRef(false)
+
+  const fetchUnreadCount = useCallback(async () => {
+    try {
+      const now = Date.now()
+
+      // Prevent overlapping requests
+      if (inFlightRef.current) return
+
+      // Throttle: skip if last fetch within CACHE_DURATION
+      if (now - lastFetchRef.current < CACHE_DURATION) {
+        if (unreadCountCache) {
+          setUnreadCount(prev => (prev !== unreadCountCache.value ? unreadCountCache.value : prev))
+        }
+        return
+      }
+
+      // Use cache if fresh
+      if (unreadCountCache && now - unreadCountCache.timestamp < CACHE_DURATION) {
+        setUnreadCount(prev => (prev !== unreadCountCache.value ? unreadCountCache.value : prev))
+        lastFetchRef.current = now
+        return
+      }
+
+      inFlightRef.current = true
+      lastFetchRef.current = now
+
+      const data = await apiService.support.tickets.getUnreadCount()
+      const newCount = data.unread_count || 0
+
+      unreadCountCache = { value: newCount, timestamp: now }
+      setUnreadCount(prev => (prev !== newCount ? newCount : prev))
+    } catch (err) {
+      console.error('Error fetching unread count:', err)
+    } finally {
+      inFlightRef.current = false
+    }
+  }, [])
 
   useEffect(() => {
-    if (state.auth.isLoggedIn && state.auth.user) {
-      fetchUnreadCount()
-      // Poll every 30 seconds for new messages
-      const interval = setInterval(fetchUnreadCount, 30000)
-      return () => clearInterval(interval)
+    const currentUserId = state.auth.user?.id
+
+    if (state.auth.isLoggedIn && currentUserId) {
+      // Avoid duplicate intervals on same user
+      if (userIdRef.current !== currentUserId) {
+        userIdRef.current = currentUserId
+
+        // Clear previous interval if any
+        if (intervalRef.current) {
+          clearInterval(intervalRef.current)
+        }
+
+        fetchUnreadCount()
+        intervalRef.current = window.setInterval(fetchUnreadCount, 30000)
+      }
     } else {
+      // Logout: clear interval and reset count/cache
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current)
+        intervalRef.current = null
+      }
+      userIdRef.current = undefined
+      unreadCountCache = null
       setUnreadCount(0)
     }
-  }, [state.auth.isLoggedIn, state.auth.user])
+
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current)
+        intervalRef.current = null
+      }
+    }
+  }, [state.auth.isLoggedIn, state.auth.user?.id, fetchUnreadCount])
 
   // Handle PWA install prompt
   useEffect(() => {
@@ -73,16 +142,6 @@ export default function AppLayout() {
       setInstallPromptEvent(null)
     }
   }
-
-  const fetchUnreadCount = async () => {
-    try {
-      const data = await apiService.support.tickets.getUnreadCount()
-      setUnreadCount(data.unread_count || 0)
-    } catch (err) {
-      console.error('Error fetching unread count:', err)
-    }
-  }
-
   return (
     <div className={`min-h-dvh w-full relative flex flex-col ${isRTL ? 'rtl' : 'ltr'}`}>
       <ScrollToTop />
@@ -146,7 +205,31 @@ export default function AppLayout() {
                 to="/profile"
                 className="chip inline-flex items-center gap-1 text-xs sm:text-sm hover:scale-105 transition-transform relative"
               >
-                <Icon name="user" className="w-3 h-3 sm:w-4 sm:h-4" />
+                {state.auth.user?.avatar ? (
+                  <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full overflow-hidden border-2 border-purple-500/50 flex-shrink-0">
+                    <img 
+                      src={`/avatars/${state.auth.user.avatar}`} 
+                      alt={state.auth.user?.f_name || 'Profile'} 
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        const target = e.target as HTMLImageElement
+                        target.style.display = 'none'
+                        const parent = target.parentElement
+                        if (parent) {
+                          const fallback = document.createElement('div')
+                          fallback.className = 'w-full h-full bg-gradient-to-r from-purple-500 to-teal-500 flex items-center justify-center'
+                          const icon = document.createElement('span')
+                          icon.className = 'text-white text-xs font-bold'
+                          icon.textContent = state.auth.user?.f_name?.[0]?.toUpperCase() || 'U'
+                          fallback.appendChild(icon)
+                          parent.appendChild(fallback)
+                        }
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <Icon name="user" className="w-3 h-3 sm:w-4 sm:h-4"/> 
+                )}
                 <span className="hidden xs:inline">{state.auth.user?.f_name || t('common.profile')}</span>
                 {unreadCount > 0 && (
                   <span className="absolute -top-1 -right-1 bg-red-500 rounded-full w-2 h-2"></span>

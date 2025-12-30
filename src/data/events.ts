@@ -11,7 +11,12 @@ export interface SocialHub {
   longitude?: number
   owner: {
     id: string
-    name: string
+    name?: string
+    username?: string
+    f_name?: string
+    l_name?: string
+    mobile_number?: string
+    avatar?: string
   }
   description?: string
   average_rating?: number

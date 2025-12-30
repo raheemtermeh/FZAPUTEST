@@ -887,19 +887,20 @@ export default function VenueDetailPage() {
 
         {activeTab === 'photos' && (
           <div className="space-y-4">
-            <h3 className="text-responsive-lg font-semibold">{t('pages.venueDetail.photoGallery')}</h3>
+            <h3 className="text-responsive-lg font-semibold text-center">{t('pages.venueDetail.photoGallery')}</h3>
             {venueImages.length > 0 ? (
-              <div className="relative">
-                <div className="relative aspect-square rounded-lg overflow-hidden bg-slate-800/40">
+              <div className="grid grid-cols-3 gap-3 md:gap-4">
+                {venueImages.map((imageUrl, index) => (
                   <button
-                    onClick={() => openFullScreenPhoto(photosSectionIndex)}
-                    className="w-full h-full"
+                    key={index}
+                    onClick={() => openFullScreenPhoto(index)}
+                    className="relative aspect-[4/3] rounded-lg overflow-hidden bg-slate-800/40 border border-slate-700/60 hover:border-purple-500/60 transition-all duration-200 hover:scale-105 group"
                   >
                     <img 
-                      src={venueImages[photosSectionIndex] || getDefaultVenueImage(hub?.id)} 
+                      src={imageUrl || getDefaultVenueImage(hub?.id)} 
                       className="w-full h-full object-cover" 
-                      alt={`Venue photo ${photosSectionIndex + 1}`}
-                      data-original-src={venueImages[photosSectionIndex] || getDefaultVenueImage(hub?.id)}
+                      alt={`Venue photo ${index + 1}`}
+                      data-original-src={imageUrl || getDefaultVenueImage(hub?.id)}
                       onError={(e) => {
                         const target = e.currentTarget;
                         if (!target.src.includes('placeholder-venue')) {
@@ -907,45 +908,9 @@ export default function VenueDetailPage() {
                         }
                       }}
                     />
+                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-all duration-200" />
                   </button>
-                  
-                  {/* Navigation Arrows */}
-                  {venueImages.length > 1 && (
-                    <>
-                      <button
-                        aria-label="Previous Photo"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setPhotosSectionIndex(prev => 
-                            prev === 0 ? venueImages.length - 1 : prev - 1
-                          );
-                        }}
-                        className={`absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-black/60 hover:bg-black/80 text-white grid place-items-center transition-all duration-200 z-10`}
-                      >
-                        <Icon name={isRTL ? 'arrow-left' : 'arrow-right'} className="w-5 h-5 sm:w-6 sm:h-6" />
-                      </button>
-                      <button
-                        aria-label="Next Photo"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setPhotosSectionIndex(prev => 
-                            prev === venueImages.length - 1 ? 0 : prev + 1
-                          );
-                        }}
-                        className={`absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-black/60 hover:bg-black/80 text-white grid place-items-center transition-all duration-200 z-10`}
-                      >
-                        <Icon name={isRTL ? 'arrow-right' : 'arrow-left'} className="w-5 h-5 sm:w-6 sm:h-6" />
-                      </button>
-                    </>
-                  )}
-                  
-                  {/* Photo Counter */}
-                  {venueImages.length > 1 && (
-                    <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/60 px-3 py-1 rounded-full text-xs text-white">
-                      {formatPersianNumber(photosSectionIndex + 1)} / {formatPersianNumber(venueImages.length)}
-                    </div>
-                  )}
-                </div>
+                ))}
               </div>
             ) : (
               <div className="text-center py-8">
