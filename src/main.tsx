@@ -1,130 +1,188 @@
-import React from 'react'
-import ReactDOM from 'react-dom/client'
-import { createBrowserRouter, RouterProvider } from 'react-router-dom'
-import './styles.css'
-
-// Register service worker for PWA
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .register('/sw.js')
-      .catch((err) => {
-        console.error('Service worker registration failed:', err)
-      })
-  })
-}
-import AppLayout from './ui/AppLayout'
-import HomePage from './pages/HomePage'
-import FiltersPage from './pages/FiltersPage'
-import EventDetailsPage from './pages/EventDetailsPage'
-import LoginPage from './pages/LoginPage'
-import ProfilePage from './pages/ProfilePage'
-import CartPage from './pages/CartPage'
-import CategoriesPage from './pages/CategoriesPage'
-import VenuePage from './pages/VenuePage'
-import VenueDetailPage from './pages/VenueDetailPage'
-import SocialHubsPage from './pages/SocialHubsPage'
-import ReservationsPage from './pages/ReservationsPage'
-import MVPDemoPage from './pages/MVPDemoPage'
-import EventsPage from './pages/EventsPage'
-import MapPage from './pages/MapPage'
-import SupportPage from './pages/SupportPage'
-import WalletPage from './pages/WalletPage'
-import PaymentCallbackPage from './pages/PaymentCallbackPage'
-import RootProvider from './ui/RootProvider'
-import { LanguageProvider } from './contexts/LanguageContext'
-import ErrorBoundary from './components/ErrorBoundary'
-import ScrollRestoration from './components/ScrollRestoration'
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import "./styles.css";
+import AppLayout from "./ui/AppLayout";
+import HomePage from "./pages/HomePage";
+import FiltersPage from "./pages/FiltersPage";
+import EventDetailsPage from "./pages/EventDetailsPage";
+import LoginPage from "./pages/LoginPage";
+import ProfilePage from "./pages/ProfilePage";
+import CartPage from "./pages/CartPage";
+import CategoriesPage from "./pages/CategoriesPage";
+import VenuePage from "./pages/VenuePage";
+import VenueDetailPage from "./pages/VenueDetailPage";
+import SocialHubsPage from "./pages/SocialHubsPage";
+import ReservationsPage from "./pages/ReservationsPage";
+import MVPDemoPage from "./pages/MVPDemoPage";
+import EventsPage from "./pages/EventsPage";
+import MapPage from "./pages/MapPage";
+import SupportPage from "./pages/SupportPage";
+import WalletPage from "./pages/WalletPage";
+import PaymentCallbackPage from "./pages/PaymentCallbackPage";
+import RootProvider from "./ui/RootProvider";
+import { LanguageProvider } from "./contexts/LanguageContext";
+import ErrorBoundary from "./components/ErrorBoundary";
+import ScrollRestoration from "./components/ScrollRestoration";
 
 // Create a wrapper component that includes all providers
 function AppWithProviders() {
-  const router = createBrowserRouter([
+  const router = createBrowserRouter(
+    [
+      {
+        path: "/",
+        element: (
+          <ErrorBoundary>
+            <ScrollRestoration />
+            <LanguageProvider>
+              <RootProvider>
+                <AppLayout />
+              </RootProvider>
+            </LanguageProvider>
+          </ErrorBoundary>
+        ),
+        errorElement: <ErrorBoundary />,
+        children: [
+          {
+            index: true,
+            element: <HomePage />,
+            errorElement: <ErrorBoundary />,
+          },
+          {
+            path: "events",
+            element: <EventsPage />,
+            errorElement: <ErrorBoundary />,
+          },
+          {
+            path: "filters",
+            element: <FiltersPage />,
+            errorElement: <ErrorBoundary />,
+          },
+          {
+            path: "categories",
+            element: <CategoriesPage />,
+            errorElement: <ErrorBoundary />,
+          },
+          {
+            path: "venues",
+            element: <SocialHubsPage />,
+            errorElement: <ErrorBoundary />,
+          },
+          {
+            path: "map",
+            element: <MapPage />,
+            errorElement: <ErrorBoundary />,
+          },
+          {
+            path: "venue/:id",
+            element: <VenueDetailPage />,
+            errorElement: <ErrorBoundary />,
+          },
+          {
+            path: "event/:id",
+            element: <EventDetailsPage />,
+            errorElement: <ErrorBoundary />,
+          },
+          {
+            path: "profile",
+            element: <ProfilePage />,
+            errorElement: <ErrorBoundary />,
+          },
+          {
+            path: "reservations",
+            element: <ReservationsPage />,
+            errorElement: <ErrorBoundary />,
+          },
+          {
+            path: "support",
+            element: <SupportPage />,
+            errorElement: <ErrorBoundary />,
+          },
+          {
+            path: "wallet",
+            element: <WalletPage />,
+            errorElement: <ErrorBoundary />,
+          },
+          {
+            path: "cart",
+            element: <CartPage />,
+            errorElement: <ErrorBoundary />,
+          },
+          {
+            path: "payment/callback",
+            element: <PaymentCallbackPage />,
+            errorElement: <ErrorBoundary />,
+          },
+          // Catch-all route for unmatched paths
+          { path: "*", element: <HomePage />, errorElement: <ErrorBoundary /> },
+        ],
+      },
+      {
+        path: "/login",
+        element: (
+          <ErrorBoundary>
+            <ScrollRestoration />
+            <LanguageProvider>
+              <RootProvider>
+                <LoginPage />
+              </RootProvider>
+            </LanguageProvider>
+          </ErrorBoundary>
+        ),
+        errorElement: <ErrorBoundary />,
+      },
+      {
+        path: "/demo",
+        element: (
+          <ErrorBoundary>
+            <ScrollRestoration />
+            <LanguageProvider>
+              <RootProvider>
+                <MVPDemoPage />
+              </RootProvider>
+            </LanguageProvider>
+          </ErrorBoundary>
+        ),
+        errorElement: <ErrorBoundary />,
+      },
+      // Catch-all route for root level unmatched paths
+      {
+        path: "*",
+        element: (
+          <ErrorBoundary>
+            <ScrollRestoration />
+            <LanguageProvider>
+              <RootProvider>
+                <HomePage />
+              </RootProvider>
+            </LanguageProvider>
+          </ErrorBoundary>
+        ),
+        errorElement: <ErrorBoundary />,
+      },
+    ],
     {
-      path: '/',
-      element: (
-        <ErrorBoundary>
-          <ScrollRestoration />
-          <LanguageProvider>
-            <RootProvider>
-              <AppLayout />
-            </RootProvider>
-          </LanguageProvider>
-        </ErrorBoundary>
-      ),
-      errorElement: <ErrorBoundary />,
-      children: [
-        { index: true, element: <HomePage />, errorElement: <ErrorBoundary /> },
-        { path: 'events', element: <EventsPage />, errorElement: <ErrorBoundary /> },
-        { path: 'filters', element: <FiltersPage />, errorElement: <ErrorBoundary /> },
-        { path: 'categories', element: <CategoriesPage />, errorElement: <ErrorBoundary /> },
-        { path: 'venues', element: <SocialHubsPage />, errorElement: <ErrorBoundary /> },
-        { path: 'map', element: <MapPage />, errorElement: <ErrorBoundary /> },
-        { path: 'venue/:id', element: <VenueDetailPage />, errorElement: <ErrorBoundary /> },
-        { path: 'event/:id', element: <EventDetailsPage />, errorElement: <ErrorBoundary /> },
-        { path: 'profile', element: <ProfilePage />, errorElement: <ErrorBoundary /> },
-        { path: 'reservations', element: <ReservationsPage />, errorElement: <ErrorBoundary /> },
-        { path: 'support', element: <SupportPage />, errorElement: <ErrorBoundary /> },
-        { path: 'wallet', element: <WalletPage />, errorElement: <ErrorBoundary /> },
-        { path: 'cart', element: <CartPage />, errorElement: <ErrorBoundary /> },
-        { path: 'payment/callback', element: <PaymentCallbackPage />, errorElement: <ErrorBoundary /> },
-        // Catch-all route for unmatched paths
-        { path: '*', element: <HomePage />, errorElement: <ErrorBoundary /> },
-      ],
-    },
-    {
-      path: '/login',
-      element: (
-        <ErrorBoundary>
-          <ScrollRestoration />
-          <LanguageProvider>
-            <RootProvider>
-              <LoginPage />
-            </RootProvider>
-          </LanguageProvider>
-        </ErrorBoundary>
-      ),
-      errorElement: <ErrorBoundary />,
-    },
-    {
-      path: '/demo',
-      element: (
-        <ErrorBoundary>
-          <ScrollRestoration />
-          <LanguageProvider>
-            <RootProvider>
-              <MVPDemoPage />
-            </RootProvider>
-          </LanguageProvider>
-        </ErrorBoundary>
-      ),
-      errorElement: <ErrorBoundary />,
-    },
-    // Catch-all route for root level unmatched paths
-    {
-      path: '*',
-      element: (
-        <ErrorBoundary>
-          <ScrollRestoration />
-          <LanguageProvider>
-            <RootProvider>
-              <HomePage />
-            </RootProvider>
-          </LanguageProvider>
-        </ErrorBoundary>
-      ),
-      errorElement: <ErrorBoundary />,
-    },
-  ], {
-    future: {
-      v7_startTransition: true,
-    },
-  })
+      future: {
+        v7_startTransition: true,
+      },
+    }
+  );
 
-  return <RouterProvider router={router} />
+  return <RouterProvider router={router} />;
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <AppWithProviders />
   </React.StrictMode>
-)
+);
+
+// Register a minimal service worker if supported (served from public/sw.js)
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker
+      .register("/sw.js")
+      .then((reg) => console.log("ServiceWorker registered:", reg.scope))
+      .catch((err) => console.warn("ServiceWorker registration failed:", err));
+  });
+}
