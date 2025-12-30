@@ -1,0 +1,64 @@
+{
+  "name": "FunZone - دنیای رویداد و تفریح",
+  "short_name": "FunZone",
+  "description": "FunZone یک سوپر اپلیکیشن رویداد و تفریح است؛ از کشف لوکیشن‌های خفن تا رزرو سریع، کیف پول، پیشنهادهای شخصی‌سازی‌شده و تجربه‌ای بدون دردسر برای گذراندن وقت باحال با دوست‌هات.",
+  "lang": "fa-IR",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#020617",
+  "theme_color": "#4f46e5",
+  "prefer_related_applications": false,
+  "id": "funzone.app",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "screenshots/home-mobile.png",
+      "sizes": "375x812",
+      "type": "image/png",
+      "form_factor": "narrow"
+    },
+    {
+      "src": "screenshots/home-wide.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide"
+    }
+  ],
+  "categories": ["events", "entertainment", "lifestyle"],
+  "shortcuts": [
+    {
+      "name": "رویدادهای امروز",
+      "short_name": "امروز",
+      "description": "مشاهده رویدادهای امروز در FunZone",
+      "url": "/events?filter=today"
+    },
+    {
+      "name": "رزروهای من",
+      "short_name": "رزروها",
+      "description": "نمایش سریع رزروهای فعال و گذشته",
+      "url": "/reservations"
+    },
+    {
+      "name": "لوکیشن‌های محبوب",
+      "short_name": "لوکیشن‌ها",
+      "description": "محبوب‌ترین فضاهای سرگرمی اطراف تو",
+      "url": "/venues"
+    }
+  ]
+}
