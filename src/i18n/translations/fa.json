@@ -81,6 +81,7 @@
     "login": "ورود",
     "logout": "خروج",
     "register": "ثبت‌نام",
+    "install":"نصب",
     "home": "خانه",
     "venues": "کافه‌ها",
     "events": "رویدادها",
@@ -644,10 +645,14 @@
       "removeFromFavorites": "حذف از علاقه‌مندی‌ها",
       "tabs": {
         "events": "رویدادها",
+        "menu": "منو",
         "reviews": "نظرات",
         "photos": "عکس‌ها",
         "info": "اطلاعات"
       },
+      "menuTitle": "منو",
+      "noMenuAvailable": "عکسی از منو موجود نیست",
+      "openMenuImage": "باز کردن تصویر منو",
       "monday": "دوشنبه",
       "tuesday": "سه‌شنبه",
       "wednesday": "چهارشنبه",

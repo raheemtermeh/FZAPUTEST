@@ -22,7 +22,7 @@ export default function VenueDetailPage() {
   const { state, dispatch } = useStore()
   const { t, isRTL, language } = useLanguage()
   const navigate = useNavigate()
-  const [activeTab, setActiveTab] = useState<'events' | 'reviews' | 'info' | 'photos'>('events')
+  const [activeTab, setActiveTab] = useState<'events' | 'menu' | 'reviews' | 'info' | 'photos'>('events')
   const [showRatingModal, setShowRatingModal] = useState(false)
   const [showSignInPopup, setShowSignInPopup] = useState(false)
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
@@ -101,6 +101,15 @@ export default function VenueDetailPage() {
     if (hub?.gallery_images && Array.isArray(hub.gallery_images)) {
       images.push(...hub.gallery_images)
     }
+
+    // Ensure menu images never appear inside the venue photo gallery
+    const menu = hub?.menu_images
+    if (menu && Array.isArray(menu) && menu.length > 0) {
+      const menuSet = new Set(menu)
+      const filtered = images.filter((url: any) => typeof url === 'string' && !menuSet.has(url))
+      images.length = 0
+      images.push(...filtered)
+    }
     
     // If no images, use placeholder
     if (images.length === 0) {
@@ -111,6 +120,9 @@ export default function VenueDetailPage() {
   }
   
   const venueImages = getVenueImages()
+  const menuImages: string[] = (hub?.menu_images && Array.isArray(hub.menu_images))
+    ? hub.menu_images.filter((u: any) => typeof u === 'string' && u.trim().length > 0)
+    : []
 
   // Photo navigation functions
   const openFullScreenPhoto = (index: number) => {
@@ -602,6 +614,7 @@ export default function VenueDetailPage() {
           <div className="flex gap-1 overflow-x-auto scrollbar-hide pb-1 scroll-smooth">
             {[
               { key: 'events', label: t('pages.venueDetail.tabs.events'), icon: 'calendar' },
+              { key: 'menu', label: t('pages.venueDetail.tabs.menu'), icon: 'list' },
               { key: 'reviews', label: t('pages.venueDetail.tabs.reviews'), icon: 'star' },
               { key: 'photos', label: t('pages.venueDetail.tabs.photos'), icon: 'user' },
               { key: 'info', label: t('pages.venueDetail.tabs.info'), icon: 'location' }
@@ -629,72 +642,136 @@ export default function VenueDetailPage() {
             {!selectedCategory ? (
               // Show categories first
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-responsive-lg font-semibold">{t('pages.venueDetail.chooseEventCategory')}</h3>
-                  <span className="text-responsive-sm text-slate-400">{availableCategories.length} {t('pages.venueDetail.categories')}</span>
-                </div>
-                
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                  {availableCategories.map(category => {
-                    // Count only events with tickets available (not ended, not sold out)
-                    const categoryEventsCount = hubEvents.filter(event => {
+                {/* Filter categories to only show those that have active reservable events */}
+                {(() => {
+                  const categoriesWithEvents = availableCategories.filter(category => {
+                    // Check if this venue has at least one active event in this category that can be reserved
+                    return hubEvents.some(event => {
                       // Check if event belongs to this category
                       if (event.category?.id !== category.id) {
                         return false
                       }
                       // Check if tickets are available (not sold out and ticket sales not closed)
                       return !isEventSoldOut(event) && !isTicketSalesClosed(event)
-                    }).length
-                    const categoryData = getCategoryData(category.name)
+                    })
+                  })
+                  
+                  // If no categories with active events, show message
+                  if (categoriesWithEvents.length === 0) {
                     return (
-                      <button
-                        key={category.id}
-                        onClick={() => setSelectedCategory(category.id)}
-                        className="card p-px text-center hover:scale-105 transition-all duration-200 hover:shadow-lg group"
-                      >
-                        <div className="w-12 h-12 mx-auto mb-3 flex items-center justify-center">
-                          <img 
-                            src={categoryData.icon} 
-                            alt={t(`common.categoryNames.${category.name}`) || category.name}
-                            className="w-12 h-12 object-contain"
-                          />
-                        </div>
-                        <h4 className="font-semibold text-responsive-sm mb-1 group-hover:text-purple-400 transition-colors">
-                          {t(`common.categoryNames.${category.name}`) || category.name}
-                        </h4>
-                          <p className="text-xs text-slate-400">{formatPersianNumber(categoryEventsCount)} {t('pages.venueDetail.events')}</p>
-                      </button>
-                    )
-                  })}
-                </div>
-                
-                {/* Recent Events Horizontal Scroll */}
-                {currentEvents.length > 0 && (
-                  <div className="pt-6 border-t border-slate-700/50">
-                    <div className="flex items-center justify-between mb-4">
-                      <h3 className="text-responsive-lg font-semibold">{t('pages.venueDetail.recentEvents')}</h3>
-                      <span className="text-responsive-sm text-slate-400">{currentEvents.length} {t('pages.venueDetail.events')}</span>
-                    </div>
-                    <div className="flex gap-3 md:gap-4 overflow-x-auto pb-4 snap-x snap-mandatory [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                      {currentEvents.slice(0, 5).map(event => (
-                        <div key={event.id} className="min-w-[240px] sm:min-w-[280px] md:min-w-[320px] lg:min-w-[360px] snap-start flex-shrink-0">
-                          <EventCard e={event} />
-                        </div>
-                      ))}
-                    </div>
-                    {currentEvents.length > 5 && (
-                      <div className="flex justify-center mt-4">
-                        <button
-                          onClick={() => setSelectedCategory('all')}
-                          className="btn-primary text-sm hover-scale"
-                        >
-                          <Icon name="arrow-right" className="w-4 h-4" />
-                          <span className="ml-2">{t('common.seeMore')}</span>
-                        </button>
+                      <div className="text-center py-8">
+                        <Icon name="calendar" className="w-12 h-12 text-slate-600 mx-auto mb-4" />
+                        <h3 className="text-responsive-lg font-semibold mb-2">رویداد فعالی وجود ندارد</h3>
                       </div>
-                    )}
-                  </div>
-                )}
+                    )
+                  }
+                  
+                  return (
+                    <>
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-responsive-lg font-semibold">{t('pages.venueDetail.chooseEventCategory')}</h3>
+                        <span className="text-responsive-sm text-slate-400">{categoriesWithEvents.length} {t('pages.venueDetail.categories')}</span>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                        {categoriesWithEvents.map(category => {
+                          // Count only events with tickets available (not ended, not sold out)
+                          const categoryEventsCount = hubEvents.filter(event => {
+                            // Check if event belongs to this category
+                            if (event.category?.id !== category.id) {
+                              return false
+                            }
+                            // Check if tickets are available (not sold out and ticket sales not closed)
+                            return !isEventSoldOut(event) && !isTicketSalesClosed(event)
+                          }).length
+                          const categoryData = getCategoryData(category.name)
+                          return (
+                            <button
+                              key={category.id}
+                              onClick={() => setSelectedCategory(category.id)}
+                              className="card p-px text-center hover:scale-105 transition-all duration-200 hover:shadow-lg group"
+                            >
+                              <div className="w-12 h-12 mx-auto mb-3 flex items-center justify-center">
+                                <img 
+                                  src={categoryData.icon} 
+                                  alt={t(`common.categoryNames.${category.name}`) || category.name}
+                                  className="w-12 h-12 object-contain"
+                                />
+                              </div>
+                              <h4 className="font-semibold text-responsive-sm mb-1 group-hover:text-purple-400 transition-colors">
+                                {t(`common.categoryNames.${category.name}`) || category.name}
+                              </h4>
+                                <p className="text-xs text-slate-400">{formatPersianNumber(categoryEventsCount)} {t('pages.venueDetail.events')}</p>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </>
+                  )
+                })()}
+                
+                {/* Recent Events Horizontal Scroll - Show current events if available, otherwise show past events */}
+                {(() => {
+                  const categoriesWithEvents = availableCategories.filter(category => {
+                    return hubEvents.some(event => {
+                      if (event.category?.id !== category.id) {
+                        return false
+                      }
+                      return !isEventSoldOut(event) && !isTicketSalesClosed(event)
+                    })
+                  })
+                  
+                  // If no active events, show past events with "رویداد های گذشته" label
+                  if (categoriesWithEvents.length === 0 && pastEvents.length > 0) {
+                    return (
+                      <div className="pt-6 border-t border-slate-700/50">
+                        <div className="flex items-center justify-between mb-4">
+                          <h3 className="text-responsive-lg font-semibold">رویداد های گذشته</h3>
+                          <span className="text-responsive-sm text-slate-400">{pastEvents.length} {t('pages.venueDetail.events')}</span>
+                        </div>
+                        <div className="flex gap-3 md:gap-4 overflow-x-auto pb-4 snap-x snap-mandatory [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                          {pastEvents.slice(0, 5).map(event => (
+                            <div key={event.id} className="min-w-[240px] sm:min-w-[280px] md:min-w-[320px] lg:min-w-[360px] snap-start flex-shrink-0">
+                              <PastEventCard e={event} />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  }
+                  
+                  // Show current events if available
+                  if (currentEvents.length > 0) {
+                    return (
+                      <div className="pt-6 border-t border-slate-700/50">
+                        <div className="flex items-center justify-between mb-4">
+                          <h3 className="text-responsive-lg font-semibold">{t('pages.venueDetail.recentEvents')}</h3>
+                          <span className="text-responsive-sm text-slate-400">{currentEvents.length} {t('pages.venueDetail.events')}</span>
+                        </div>
+                        <div className="flex gap-3 md:gap-4 overflow-x-auto pb-4 snap-x snap-mandatory [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                          {currentEvents.slice(0, 5).map(event => (
+                            <div key={event.id} className="min-w-[240px] sm:min-w-[280px] md:min-w-[320px] lg:min-w-[360px] snap-start flex-shrink-0">
+                              <EventCard e={event} />
+                            </div>
+                          ))}
+                        </div>
+                        {currentEvents.length > 5 && (
+                          <div className="flex justify-center mt-4">
+                            <button
+                              onClick={() => setSelectedCategory('all')}
+                              className="btn-primary text-sm hover-scale"
+                            >
+                              <Icon name="arrow-right" className="w-4 h-4" />
+                              <span className="ml-2">{t('common.seeMore')}</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  }
+                  
+                  return null
+                })()}
               </div>
             ) : (
               // Show events for selected category
@@ -751,6 +828,39 @@ export default function VenueDetailPage() {
                     </div>
                   </div>
                 )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'menu' && (
+          <div className="space-y-4">
+            <h3 className="text-responsive-lg font-semibold">{t('pages.venueDetail.menuTitle')}</h3>
+            {menuImages.length > 0 ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                {menuImages.map((url, idx) => (
+                  <button
+                    key={`${url}-${idx}`}
+                    type="button"
+                    onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
+                    className="relative aspect-square rounded-lg overflow-hidden bg-slate-800/40 border border-slate-700/60 hover:border-purple-500/60 transition-colors"
+                    title={t('pages.venueDetail.openMenuImage')}
+                  >
+                    <img
+                      src={url}
+                      alt={`Menu ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                      onError={(e) => handleImageErrorWithRetry(e as any, getDefaultVenueImage(hub?.id))}
+                    />
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-8">
+                <div className="text-slate-400 mb-2">
+                  <Icon name="list" className="w-12 h-12 mx-auto mb-3" />
+                  <p className="text-responsive-base">{t('pages.venueDetail.noMenuAvailable')}</p>
+                </div>
               </div>
             )}
           </div>
