@@ -14,6 +14,7 @@ import SolarHijriDatePicker from '../components/SolarHijriDatePicker'
 import { apiClient } from '../services/apiClient'
 import { apiService } from '../services/api'
 import { isTicketSalesClosed, shouldShowEventAsCompleted, shouldShowEventAsCancelled, getCorrectEventStatus, isEventCompleted, isEventCancelled } from '../utils/eventStatusUpdater'
+import { getAvatarUrl } from '../utils/avatarUtils'
 
 export default function ProfilePage() {
   const { state, dispatch } = useStore()
@@ -462,7 +463,7 @@ export default function ProfilePage() {
               <div className="relative w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-full bg-gradient-to-r from-purple-500 to-teal-500 flex items-center justify-center shadow-glow flex-shrink-0 overflow-hidden">
                 {user.avatar ? (
                   <img 
-                    src={`/avatars/${user.avatar}`} 
+                    src={getAvatarUrl(user.avatar) || ''} 
                     alt="Profile" 
                     className="w-full h-full object-cover"
                     onError={(e) => {
@@ -515,7 +516,7 @@ export default function ProfilePage() {
                     <div className="relative w-12 h-12 rounded-full bg-gradient-to-r from-purple-500 to-teal-500 flex items-center justify-center overflow-hidden flex-shrink-0">
                       {formData.avatar ? (
                         <img 
-                          src={`/avatars/${formData.avatar}`} 
+                          src={getAvatarUrl(formData.avatar) || ''} 
                           alt="Avatar" 
                           className="w-full h-full object-cover"
                         />
@@ -562,7 +563,7 @@ export default function ProfilePage() {
                               }`}
                             >
                               <img 
-                                src={`/avatars/${avatar}`} 
+                                src={getAvatarUrl(avatar) || ''} 
                                 alt={avatar} 
                                 className="w-full h-full object-cover"
                               />

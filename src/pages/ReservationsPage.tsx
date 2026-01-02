@@ -7,7 +7,7 @@ import BackButton from '../components/BackButton'
 import MapComponent from '../components/MapComponent'
 import RatingReview from '../components/RatingReview'
 import { useLanguage } from '../contexts/LanguageContext'
-import { formatNumber, formatDate, formatTimeRange24 } from '../utils/persianNumbers'
+import { formatNumber, formatCurrency, formatDate, formatTimeRange24 } from '../utils/persianNumbers'
 import { apiClient } from '../services/apiClient'
 import { apiService } from '../services/api'
 import { getCorrectEventStatus } from '../utils/eventStatusUpdater'
@@ -344,7 +344,7 @@ export default function ReservationsPage() {
                       <div className="flex items-center justify-between py-1.5 border-b border-slate-700/50 last:border-0">
                         <span className="text-xs text-slate-400">{t('pages.reservation.totalAmount')}</span>
                         <span className="text-sm font-bold text-green-400">
-                          ${formatNumber((reservation.event?.price || 0) * (reservation.number_of_people || 0), language)}
+                          {formatCurrency((reservation.event?.price || 0) * (reservation.number_of_people || 0), language, t('common.currency'))}
                         </span>
                       </div>
                       
@@ -525,7 +525,7 @@ export default function ReservationsPage() {
                         <div className="flex flex-col">
                           <span className="text-xs text-slate-400 mb-1">{t('pages.reservation.totalAmount')}</span>
                           <span className="text-lg lg:text-xl font-bold text-green-400">
-                            ${formatNumber((reservation.event?.price || 0) * (reservation.number_of_people || 0), language)}
+                            {formatCurrency((reservation.event?.price || 0) * (reservation.number_of_people || 0), language, t('common.currency'))}
                           </span>
                         </div>
                         <div className="flex flex-col">

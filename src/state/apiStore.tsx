@@ -439,6 +439,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // Load initial data from API
   // Use refs to track loading state and prevent multiple concurrent loads
   const dataLoadedUserIdRef = useRef<string | undefined>(undefined)
+  const hasLoadedInitialDataRef = useRef(false)
   const isLoadingRef = useRef(false)
   
   useEffect(() => {
@@ -447,8 +448,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     // Skip if already loading
     if (isLoadingRef.current) return
     
-    // Skip if data already loaded for this user
-    if (dataLoadedUserIdRef.current === currentUserId) return
+    // Skip if data already loaded for this user (and initial data has been loaded)
+    if (hasLoadedInitialDataRef.current && dataLoadedUserIdRef.current === currentUserId) return
     
     const loadInitialData = async () => {
       // Set loading flag to prevent concurrent loads
@@ -579,6 +580,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         
         // Mark as loaded for this user
         dataLoadedUserIdRef.current = currentUserId
+        hasLoadedInitialDataRef.current = true
       } finally {
         // Always reset loading flag, even if there was an error
         isLoadingRef.current = false
