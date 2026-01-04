@@ -8,11 +8,16 @@ import BackButton from '../components/BackButton'
 import SolarHijriDatePicker from '../components/SolarHijriDatePicker'
 import { useLanguage } from '../contexts/LanguageContext'
 import { formatPersianNumber, formatNumberWithCommas, parseFormattedNumber } from '../utils/persianNumbers'
+import { filterEventsWithOpenTicketSales, filterEventsNotSoldOut } from '../utils/eventStatusUpdater'
 
 export default function FiltersPage() {
   const { state, dispatch } = useStore()
   const { t, isRTL } = useLanguage()
   const filteredEvents = useFilteredEvents()
+  
+  // Filter out events with closed ticket sales and sold-out events
+  const eventsWithOpenTicketSales = filterEventsWithOpenTicketSales(filteredEvents)
+  const eventsNotSoldOut = filterEventsNotSoldOut(eventsWithOpenTicketSales)
   
   const [selectedCategories, setSelectedCategories] = useState<string[]>([])
   const [selectedMinPrice, setSelectedMinPrice] = useState<number>(0)
@@ -289,7 +294,7 @@ export default function FiltersPage() {
       <section className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <h2 className="text-lg md:text-xl font-bold text-center sm:text-left">
-            {t('common.results')} ({filteredEvents.length} {t('common.events')})
+            {t('common.results')} ({eventsNotSoldOut.length} {t('common.events')})
           </h2>
           {hasActiveFilters && (
             <div className="flex items-center justify-center sm:justify-start gap-2 text-responsive-sm text-slate-400">
@@ -299,7 +304,7 @@ export default function FiltersPage() {
           )}
         </div>
 
-        {filteredEvents.length === 0 ? (
+        {eventsNotSoldOut.length === 0 ? (
           <div className="text-center py-12">
             <Icon name="search" className="w-12 h-12 text-slate-600 mx-auto mb-4" />
             <h3 className="text-lg font-semibold text-slate-400 mb-2">{t('pages.events.noEventsFound')}</h3>
@@ -315,7 +320,7 @@ export default function FiltersPage() {
           </div>
         ) : (
           <div className="flex gap-3 md:gap-4 overflow-x-auto pb-4 snap-x snap-mandatory [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {filteredEvents.map(event => (
+            {eventsNotSoldOut.map(event => (
               <div key={event.id} className="min-w-[240px] sm:min-w-[280px] md:min-w-[320px] lg:min-w-[360px] snap-start flex-shrink-0">
                 <EventCard e={event} />
               </div>

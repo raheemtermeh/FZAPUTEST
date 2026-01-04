@@ -5,6 +5,7 @@ import type { Comment, Rating } from '../data/events'
 import { useLanguage } from '../contexts/LanguageContext'
 import { formatSolarHijriDate } from '../utils/solarHijriCalendar'
 import { apiService } from '../services/api'
+import { getAvatarUrl } from '../utils/avatarUtils'
 
 interface ReviewsListProps {
   eventId?: string
@@ -211,7 +212,7 @@ export default function ReviewsList({ eventId, socialHubId }: ReviewsListProps) 
                       <div className="relative w-10 h-10 rounded-full bg-gradient-to-r from-purple-500 to-teal-500 flex items-center justify-center flex-shrink-0 overflow-hidden">
                         {review.customer?.avatar ? (
                           <img 
-                            src={`/avatars/${review.customer.avatar}`} 
+                            src={getAvatarUrl(review.customer.avatar) || ''} 
                             alt={fullName} 
                             className="w-full h-full object-cover"
                             onError={(e) => {
@@ -317,7 +318,7 @@ export default function ReviewsList({ eventId, socialHubId }: ReviewsListProps) 
                                     <div className="relative w-6 h-6 rounded-full bg-gradient-to-r from-purple-500 to-teal-500 flex items-center justify-center flex-shrink-0 overflow-hidden">
                                       {replyAvatar ? (
                                         <img 
-                                          src={`/avatars/${replyAvatar}`} 
+                                          src={getAvatarUrl(replyAvatar) || ''} 
                                           alt={replyFullName} 
                                           className="w-full h-full object-cover"
                                           onError={(e) => {
@@ -370,7 +371,7 @@ export default function ReviewsList({ eventId, socialHubId }: ReviewsListProps) 
                     <div className="relative w-10 h-10 rounded-full bg-gradient-to-r from-purple-500 to-teal-500 flex items-center justify-center flex-shrink-0 overflow-hidden">
                       {review.customer?.avatar ? (
                         <img 
-                          src={`/avatars/${review.customer.avatar}`} 
+                          src={getAvatarUrl(review.customer.avatar) || ''} 
                           alt={review.customer?.username || 'User'} 
                           className="w-full h-full object-cover"
                           onError={(e) => {

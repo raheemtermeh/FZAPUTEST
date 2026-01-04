@@ -5,6 +5,7 @@ import { useLanguage } from '../contexts/LanguageContext'
 import { useStore, useCart } from '../state/apiStore'
 import ScrollToTop from '../components/ScrollToTop'
 import { apiService } from '../services/api'
+import { getAvatarUrl } from '../utils/avatarUtils'
 
 function TabLink({ to, label, icon }: { to: string; label: string; icon: string }) {
   const { t } = useLanguage()
@@ -208,7 +209,7 @@ export default function AppLayout() {
                 {state.auth.user?.avatar ? (
                   <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full overflow-hidden border-2 border-purple-500/50 flex-shrink-0">
                     <img 
-                      src={`/avatars/${state.auth.user.avatar}`} 
+                      src={getAvatarUrl(state.auth.user.avatar) || ''} 
                       alt={state.auth.user?.f_name || 'Profile'} 
                       className="w-full h-full object-cover"
                       onError={(e) => {
