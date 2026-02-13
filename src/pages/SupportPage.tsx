@@ -141,7 +141,11 @@ export default function SupportPage() {
     })
     
     if (validFiles.length !== files.length) {
-      alert(t('pages.support.imageUploadError'))
+      dispatch({
+        type: 'show_notification',
+        message: t('pages.support.imageUploadError'),
+        notificationType: 'error'
+      })
     }
     
     // Store files for upload (File objects in state)

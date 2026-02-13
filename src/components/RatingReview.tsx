@@ -72,7 +72,11 @@ export default function RatingReview({ eventId, socialHubId, onClose }: RatingRe
     
     // Validate rating
     if (!rating || rating === 0 || rating < 1 || rating > 5) {
-      alert('لطفاً امتیازی بین 1 تا 5 انتخاب کنید')
+      dispatch({
+        type: 'show_notification',
+        message: 'لطفاً امتیازی بین 1 تا 5 انتخاب کنید',
+        notificationType: 'error'
+      })
       return
     }
 
@@ -95,7 +99,11 @@ export default function RatingReview({ eventId, socialHubId, onClose }: RatingRe
       // Submit rating to API - require event
       const targetEventId = eventId || selectedEventId
       if (!targetEventId) {
-        alert('لطفاً رویدادی را انتخاب کنید')
+        dispatch({
+          type: 'show_notification',
+          message: 'لطفاً رویدادی را انتخاب کنید',
+          notificationType: 'error'
+        })
         setIsSubmitting(false)
         return
       }
@@ -182,7 +190,11 @@ export default function RatingReview({ eventId, socialHubId, onClose }: RatingRe
         }
       }
       
-      alert(errorMessage)
+      dispatch({
+        type: 'show_notification',
+        message: errorMessage,
+        notificationType: 'error'
+      })
     } finally {
       setIsSubmitting(false)
     }

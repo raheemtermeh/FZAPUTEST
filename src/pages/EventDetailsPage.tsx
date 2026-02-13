@@ -324,7 +324,11 @@ export default function EventDetailsPage() {
     // Check wallet balance if wallet payment is selected
     if (paymentMethod === 'wallet') {
       if (walletBalance < totalAmount) {
-        alert(t('payment.insufficientBalance') || 'موجودی کیف پول کافی نیست')
+        dispatch({
+          type: 'show_notification',
+          message: t('payment.insufficientBalance') || 'موجودی کیف پول کافی نیست',
+          notificationType: 'error'
+        })
         return
       }
     }
@@ -384,9 +388,17 @@ export default function EventDetailsPage() {
       console.error('Failed to create reservation:', error)
       const errorMessage = error instanceof Error ? error.message : 'Unknown error'
       if (errorMessage.includes('Insufficient') || errorMessage.includes('balance')) {
-        alert(t('payment.insufficientBalance') || 'موجودی کیف پول کافی نیست')
+        dispatch({
+          type: 'show_notification',
+          message: t('payment.insufficientBalance') || 'موجودی کیف پول کافی نیست',
+          notificationType: 'error'
+        })
       } else {
-        alert(`${t('payment.reservationFailed') || 'رزرو ناموفق بود'}: ${errorMessage}`)
+        dispatch({
+          type: 'show_notification',
+          message: `${t('payment.reservationFailed') || 'رزرو ناموفق بود'}: ${errorMessage}`,
+          notificationType: 'error'
+        })
       }
     } finally {
       setIsReserving(false)
