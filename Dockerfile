@@ -17,6 +17,10 @@ RUN npm ci
 # Copy source code
 COPY . .
 
+# Inject build timestamp into service worker for cache busting
+ARG BUILD_TIME
+RUN if [ -f public/sw.js ]; then sed -i "s/{{BUILD_TIME}}/$(date +%s)/g" public/sw.js; fi
+
 # Build the app
 RUN npm run build
 
