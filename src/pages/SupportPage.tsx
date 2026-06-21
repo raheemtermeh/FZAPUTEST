@@ -36,12 +36,6 @@ export default function SupportPage() {
     if (state.auth.isLoggedIn && state.auth.user) {
       fetchTickets()
       fetchUnreadCount()
-      // Poll every 30 seconds for new messages
-      const interval = setInterval(() => {
-        fetchTickets()
-        fetchUnreadCount()
-      }, 30000)
-      return () => clearInterval(interval)
     }
   }, [state.auth.isLoggedIn, state.auth.user])
 

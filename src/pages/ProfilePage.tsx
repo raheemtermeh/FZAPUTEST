@@ -46,9 +46,6 @@ export default function ProfilePage() {
   useEffect(() => {
     if (state.auth.isLoggedIn && state.auth.user) {
       fetchUnreadCount()
-      // Poll every 30 seconds for new messages
-      const interval = setInterval(fetchUnreadCount, 30000)
-      return () => clearInterval(interval)
     } else {
       setUnreadCount(0)
     }
