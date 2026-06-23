@@ -186,3 +186,20 @@ if ("serviceWorker" in navigator) {
       .catch((err) => console.warn("ServiceWorker registration failed:", err));
   });
 }
+
+// Clear image cache on app startup in Capacitor to prevent stale images
+if (typeof window !== 'undefined') {
+  import('./utils/capacitorImageUtils').then(({ isCapacitor, clearImageCache }) => {
+    if (isCapacitor()) {
+      // Clear cache after a short delay to ensure app is fully loaded
+      setTimeout(() => {
+        clearImageCache().catch(err => {
+          console.warn('Failed to clear image cache on startup:', err);
+        });
+      }, 1000);
+    }
+  }).catch(err => {
+    // Silently fail if module can't be loaded
+    console.warn('Could not load capacitor image utils:', err);
+  });
+}

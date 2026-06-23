@@ -15,6 +15,7 @@ import { formatPersianNumber, formatPersianCurrency, formatNumber, formatCurrenc
 import { formatSolarHijriDate } from '../utils/solarHijriCalendar'
 import { toggleFavoriteWithBackend } from '../utils/favoriteUtils'
 import { handleImageErrorWithRetry, getDefaultVenueImage } from '../utils/imageRetry'
+import { normalizeImageUrl } from '../utils/capacitorImageUtils'
 import { filterEventsWithOpenTicketSales, isTicketSalesClosed, shouldShowEventAsCompleted, shouldShowEventAsCancelled, isEventSoldOut } from '../utils/eventStatusUpdater'
 
 export default function VenueDetailPage() {
@@ -92,14 +93,14 @@ export default function VenueDetailPage() {
   const getVenueImages = () => {
     const images = []
     
-    // Add main image if available
+    // Add main image if available (normalize for Capacitor cache-busting)
     if (hub?.image_url) {
-      images.push(hub.image_url)
+      images.push(normalizeImageUrl(hub.image_url))
     }
     
-    // Add gallery images if available
+    // Add gallery images if available (normalize for Capacitor cache-busting)
     if (hub?.gallery_images && Array.isArray(hub.gallery_images)) {
-      images.push(...hub.gallery_images)
+      images.push(...hub.gallery_images.map((url: string) => normalizeImageUrl(url)))
     }
 
     // Ensure menu images never appear inside the venue photo gallery
@@ -491,7 +492,7 @@ export default function VenueDetailPage() {
           onTouchEnd={handleTouchEnd}
         >
           <img 
-            src={venueImages[selectedImageIndex] || getDefaultVenueImage(hub?.id)} 
+            src={normalizeImageUrl(venueImages[selectedImageIndex] || getDefaultVenueImage(hub?.id))} 
             alt={hub.name} 
             className="w-full h-48 sm:h-56 md:h-64 lg:h-80 object-cover select-none"
             draggable={false}
@@ -897,7 +898,7 @@ export default function VenueDetailPage() {
                     className="relative aspect-[4/3] rounded-lg overflow-hidden bg-slate-800/40 border border-slate-700/60 hover:border-purple-500/60 transition-all duration-200 hover:scale-105 group"
                   >
                     <img 
-                      src={imageUrl || getDefaultVenueImage(hub?.id)} 
+                      src={normalizeImageUrl(imageUrl || getDefaultVenueImage(hub?.id))} 
                       className="w-full h-full object-cover" 
                       alt={`Venue photo ${index + 1}`}
                       data-original-src={imageUrl || getDefaultVenueImage(hub?.id)}
@@ -1125,7 +1126,7 @@ export default function VenueDetailPage() {
             </>
           )}
           <img
-            src={venueImages[fullScreenImageIndex] || getDefaultVenueImage(hub?.id)}
+            src={normalizeImageUrl(venueImages[fullScreenImageIndex] || getDefaultVenueImage(hub?.id))}
             alt={`Venue photo ${fullScreenImageIndex + 1}`}
             onClick={(e) => e.stopPropagation()}
             className="max-w-[95vw] max-h-[85vh] object-contain rounded-xl shadow-2xl select-none"

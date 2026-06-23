@@ -7,6 +7,7 @@ import { useLanguage } from '../contexts/LanguageContext'
 import { formatPersianCurrency, formatPersianNumber, toPersianNumbers, formatCountdown, formatCurrency } from '../utils/persianNumbers'
 import { apiClient } from '../services/apiClient'
 import { getDefaultVenueImage } from '../utils/imageRetry'
+import { normalizeImageUrl } from '../utils/capacitorImageUtils'
 
 // Simple in-memory cache for wallet balance to avoid
 // calling the balance API more than once every 30 seconds
@@ -522,7 +523,7 @@ export default function CartPage() {
                         <div className="flex items-start gap-4">
                           <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg bg-slate-800 flex-shrink-0 overflow-hidden">
                             <img
-                              src={cartItem.event.social_hub?.image_url || getDefaultVenueImage(cartItem.event.social_hub?.id)}
+                              src={normalizeImageUrl(cartItem.event.social_hub?.image_url || getDefaultVenueImage(cartItem.event.social_hub?.id))}
                               alt={cartItem.event.name}
                               className="w-full h-full object-cover"
                               onError={(e) => {

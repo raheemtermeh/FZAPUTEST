@@ -7,10 +7,11 @@ import BackButton from '../components/BackButton'
 import MapComponent from '../components/MapComponent'
 import RatingReview from '../components/RatingReview'
 import { useLanguage } from '../contexts/LanguageContext'
-import { formatNumber, formatDate, formatTimeRange24 } from '../utils/persianNumbers'
+import { formatNumber, formatCurrency, formatDate, formatTimeRange24 } from '../utils/persianNumbers'
 import { apiClient } from '../services/apiClient'
 import { apiService } from '../services/api'
 import { getCorrectEventStatus } from '../utils/eventStatusUpdater'
+import { normalizeImageUrl } from '../utils/capacitorImageUtils'
 
 // Helper function to format time range in 24-hour format
 function formatTimeRangeHelper(startTime: string, endTime: string, language: string): string {
@@ -283,7 +284,7 @@ export default function ReservationsPage() {
                   <div className="w-full h-32 rounded-lg bg-slate-800 flex-shrink-0 overflow-hidden">
                     {reservation.event?.image_url || reservation.event?.gallery_image_urls?.[0] || reservation.event?.social_hub?.image_url ? (
                       <img
-                        src={reservation.event?.image_url || reservation.event?.gallery_image_urls?.[0] || reservation.event?.social_hub?.image_url}
+                        src={normalizeImageUrl(reservation.event?.image_url || reservation.event?.gallery_image_urls?.[0] || reservation.event?.social_hub?.image_url)}
                         alt={reservation.event?.name || 'Event'}
                         className="w-full h-full object-cover"
                       />
@@ -344,7 +345,7 @@ export default function ReservationsPage() {
                       <div className="flex items-center justify-between py-1.5 border-b border-slate-700/50 last:border-0">
                         <span className="text-xs text-slate-400">{t('pages.reservation.totalAmount')}</span>
                         <span className="text-sm font-bold text-green-400">
-                          ${formatNumber((reservation.event?.price || 0) * (reservation.number_of_people || 0), language)}
+                          {formatCurrency((reservation.event?.price || 0) * (reservation.number_of_people || 0), language, t('common.currency'))}
                         </span>
                       </div>
                       
@@ -463,7 +464,7 @@ export default function ReservationsPage() {
                   <div className="w-24 h-24 lg:w-28 lg:h-28 rounded-lg bg-slate-800 flex-shrink-0 overflow-hidden">
                     {reservation.event?.image_url || reservation.event?.gallery_image_urls?.[0] || reservation.event?.social_hub?.image_url ? (
                       <img
-                        src={reservation.event?.image_url || reservation.event?.gallery_image_urls?.[0] || reservation.event?.social_hub?.image_url}
+                        src={normalizeImageUrl(reservation.event?.image_url || reservation.event?.gallery_image_urls?.[0] || reservation.event?.social_hub?.image_url)}
                         alt={reservation.event?.name || 'Event'}
                         className="w-full h-full object-cover"
                       />
@@ -525,7 +526,7 @@ export default function ReservationsPage() {
                         <div className="flex flex-col">
                           <span className="text-xs text-slate-400 mb-1">{t('pages.reservation.totalAmount')}</span>
                           <span className="text-lg lg:text-xl font-bold text-green-400">
-                            ${formatNumber((reservation.event?.price || 0) * (reservation.number_of_people || 0), language)}
+                            {formatCurrency((reservation.event?.price || 0) * (reservation.number_of_people || 0), language, t('common.currency'))}
                           </span>
                         </div>
                         <div className="flex flex-col">
