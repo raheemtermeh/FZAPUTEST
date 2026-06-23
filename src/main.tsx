@@ -177,12 +177,28 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   </React.StrictMode>
 );
 
-// Register a minimal service worker if supported (served from public/sw.js)
+// Register service worker with forced update on each deployment
+// CACHE_NAME in sw.js uses {{BUILD_TIME}} which is replaced at Docker build time
+// When the SW file bytes differ, browsers automatically detect and activate the new SW
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker
       .register("/sw.js")
-      .then((reg) => console.log("ServiceWorker registered:", reg.scope))
+      .then((reg) => {
+        console.log("ServiceWorker registered:", reg.scope);
+        // Listen for updates and reload page when new SW is ready
+        reg.addEventListener("updatefound", () => {
+          const newWorker = reg.installing;
+          if (newWorker) {
+            newWorker.addEventListener("statechange", () => {
+              if (newWorker.state === "activated" && navigator.serviceWorker.controller) {
+                console.log("New SW activated, reloading for fresh content");
+                window.location.reload();
+              }
+            });
+          }
+        });
+      })
       .catch((err) => console.warn("ServiceWorker registration failed:", err));
   });
 }
