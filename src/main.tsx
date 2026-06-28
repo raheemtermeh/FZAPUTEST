@@ -177,10 +177,12 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   </React.StrictMode>
 );
 
-// Register service worker with forced update on each deployment
-// CACHE_NAME in sw.js uses {{BUILD_TIME}} which is replaced at Docker build time
-// When the SW file bytes differ, browsers automatically detect and activate the new SW
-if ("serviceWorker" in navigator) {
+// Register service worker with forced update on each deployment (production only).
+// CACHE_NAME in sw.js uses {{BUILD_TIME}} which is replaced at Docker build time.
+// In development that placeholder is never replaced, so the cache-first SW keeps
+// serving a stale bundle. Skip registration in dev and clean up any existing
+// SW/caches so the latest code (not a cached old version) is loaded.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker
       .register("/sw.js")
@@ -201,4 +203,11 @@ if ("serviceWorker" in navigator) {
       })
       .catch((err) => console.warn("ServiceWorker registration failed:", err));
   });
+} else if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.getRegistrations().then((regs) => {
+    regs.forEach((reg) => reg.unregister());
+  });
+  if (typeof caches !== "undefined") {
+    caches.keys().then((keys) => keys.forEach((key) => caches.delete(key)));
+  }
 }

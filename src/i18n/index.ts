@@ -28,13 +28,14 @@ export const getTranslation = (language: Language, key: string, params?: Record<
   let value: any = translations[language]
   
   for (const k of keys) {
-    if (value && typeof value === 'object' && k in value) {
+    // Use Object.prototype.hasOwnProperty for safe property access to prevent code injection
+    if (value && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, k)) {
       value = value[k]
     } else {
       // Fallback to English if key not found
       value = translations.en
       for (const fallbackKey of keys) {
-        if (value && typeof value === 'object' && fallbackKey in value) {
+        if (value && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, fallbackKey)) {
           value = value[fallbackKey]
         } else {
           return key // Return key if not found in any language
@@ -51,7 +52,11 @@ export const getTranslation = (language: Language, key: string, params?: Record<
   // Replace parameters in the translation string
   if (params) {
     return value.replace(/\{(\w+)\}/g, (match, paramKey) => {
-      return params[paramKey] !== undefined ? String(params[paramKey]) : match
+      // Use safe property access
+      if (Object.prototype.hasOwnProperty.call(params, paramKey)) {
+        return params[paramKey] !== undefined ? String(params[paramKey]) : match
+      }
+      return match
     })
   }
   

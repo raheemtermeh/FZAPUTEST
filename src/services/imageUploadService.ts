@@ -80,7 +80,7 @@ class ImageUploadService {
     }
 
     try {
-      const response = await fetch(`${this.baseUrl}/images/`, {
+      const response = await fetch(`${this.baseUrl}/images/images/`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${accessToken}`,
@@ -126,7 +126,7 @@ class ImageUploadService {
       throw new Error('Authentication required: No valid access token.')
     }
 
-    let url = `${this.baseUrl}/images/`
+    let url = `${this.baseUrl}/images/images/`
     if (imageType) {
       url += `?image_type=${imageType}`
     }
@@ -157,7 +157,7 @@ class ImageUploadService {
       throw new Error('Authentication required: No valid access token.')
     }
 
-    const response = await fetch(`${this.baseUrl}/images/${imageId}/`, {
+    const response = await fetch(`${this.baseUrl}/images/images/${imageId}/`, {
       method: 'DELETE',
       headers: {
         'Authorization': `Bearer ${accessToken}`,

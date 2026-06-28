@@ -41,9 +41,9 @@ EXPOSE 80
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost/ || exit 1
+    CMD curl -f http://localhost/health || exit 1
 
-# Start nginx
+# Start nginx (master runs as root to bind port 80; workers drop to the nginx user)
 CMD ["nginx", "-g", "daemon off;"]
 
 

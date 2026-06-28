@@ -19,8 +19,10 @@ export function getDefaultVenueImage(seed?: string | number): string {
     return placeholders[num % placeholders.length]
   }
   
-  // Random selection
-  return placeholders[Math.floor(Math.random() * placeholders.length)]
+  // Random selection using crypto.getRandomValues for better randomness
+  const randomBytes = new Uint8Array(1);
+  crypto.getRandomValues(randomBytes);
+  return placeholders[Math.floor((randomBytes[0] / 255) * placeholders.length)]
 }
 
 export interface ImageRetryOptions {

@@ -244,8 +244,12 @@ function reducer(state: State, action: Action): State {
     case 'set_comments':
       return { ...state, comments: action.comments }
     case 'add_to_cart': {
+      // Use crypto.getRandomValues for cryptographically secure random ID generation
+      const randomBytes = new Uint8Array(9);
+      crypto.getRandomValues(randomBytes);
+      const randomString = Array.from(randomBytes, byte => byte.toString(36)).join('').substring(0, 9);
       const cartItem: CartItem = {
-        id: `cart_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        id: `cart_${Date.now()}_${randomString}`,
         event: action.event,
         numberOfPeople: action.numberOfPeople,
         totalPrice: action.event.price * action.numberOfPeople,
