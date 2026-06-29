@@ -4,6 +4,7 @@ import { useStore } from '../state/apiStore'
 import { useLanguage } from '../contexts/LanguageContext'
 import { formatCurrency, formatDate, formatNumberWithCommas, parseFormattedNumber, toPersianNumbers, toEnglishNumbers } from '../utils/persianNumbers'
 import { apiClient } from '../services/apiClient'
+import { openPaymentGateway } from '../utils/payment'
 import BackButton from '../components/BackButton'
 import Icon from '../components/Icon'
 
@@ -114,8 +115,10 @@ export default function WalletPage() {
       })
       
       if (response.success && response.payment_url) {
-        // Redirect to payment gateway
-        window.location.href = response.payment_url
+        // Flag the in-flight payment as a wallet deposit so the callback page
+        // can route back to the wallet on failure.
+        sessionStorage.setItem('walletDeposit', 'true')
+        await openPaymentGateway(response.payment_url)
       } else {
         setError(response.message || t('wallet.errorDepositing'))
         setIsLoading(false)

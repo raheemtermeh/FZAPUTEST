@@ -1,6 +1,8 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
+
+type AppRouter = ReturnType<typeof createBrowserRouter>;
 import "./styles.css";
 import AppLayout from "./ui/AppLayout";
 import HomePage from "./pages/HomePage";
@@ -25,9 +27,132 @@ import { LanguageProvider } from "./contexts/LanguageContext";
 import ErrorBoundary from "./components/ErrorBoundary";
 import ScrollRestoration from "./components/ScrollRestoration";
 
+/**
+ * Wires the Android hardware back button to the in-app router so it mirrors
+ * standard mobile navigation: pressing back steps one entry back through the
+ * navigation history (e.g. a detail page returns to the home page), and pressing
+ * back again on the home page exits the app.
+ *
+ * Capacitor does not navigate the WebView history on its own. Without a
+ * `backButton` listener the native activity falls back to Android's default
+ * `onBackPressed`, which finishes the activity and exits the whole app from any
+ * screen. Registering this listener restores the expected behavior.
+ */
+function useAndroidBackButton(router: AppRouter) {
+  useEffect(() => {
+    const isCapacitor =
+      typeof window !== "undefined" &&
+      ((window as any).Capacitor !== undefined ||
+        navigator.userAgent.includes("Capacitor"));
+
+    if (!isCapacitor) {
+      return;
+    }
+
+    let removeListener: (() => void) | undefined;
+    let cancelled = false;
+
+    import("@capacitor/app")
+      .then(({ App }) => {
+        if (cancelled) {
+          return;
+        }
+
+        const handlePromise = App.addListener("backButton", () => {
+          const pathname = router.state.location.pathname;
+          const isHome = pathname === "/" || pathname === "";
+
+          if (isHome) {
+            App.exitApp();
+            return;
+          }
+
+          // React Router tracks its position in `window.history.state.idx`.
+          // When there is a previous in-app entry, step back; otherwise fall
+          // back to the home page (e.g. when launched directly into a deep link).
+          const historyIndex = (window.history.state?.idx as number) ?? 0;
+          if (historyIndex > 0) {
+            router.navigate(-1);
+          } else {
+            router.navigate("/");
+          }
+        });
+
+        removeListener = () => {
+          handlePromise.then((handle) => handle.remove()).catch(() => {});
+        };
+      })
+      .catch((err) => {
+        console.warn("Failed to register Android back button handler:", err);
+      });
+
+    return () => {
+      cancelled = true;
+      removeListener?.();
+    };
+  }, [router]);
+}
+
+/**
+ * Routes incoming deep links into the in-app router. Payment gateways return the
+ * user to `https://zoneco.org/payment/callback?...` (or the
+ * `com.zoneco.funzone://payment/callback?...` custom scheme); the Android
+ * intent filters bring the app to the foreground and Capacitor emits an
+ * `appUrlOpen` event. Without this listener the WebView never reacts to that
+ * event, so the user would be stranded on whatever screen the app last showed.
+ */
+function useDeepLinkRouting(router: AppRouter) {
+  useEffect(() => {
+    const isCapacitor =
+      typeof window !== "undefined" &&
+      ((window as any).Capacitor !== undefined ||
+        navigator.userAgent.includes("Capacitor"));
+
+    if (!isCapacitor) {
+      return;
+    }
+
+    let removeListener: (() => void) | undefined;
+    let cancelled = false;
+
+    Promise.all([import("@capacitor/app"), import("./utils/payment")])
+      .then(([{ App }, { parsePaymentReturnUrl, closePaymentGateway }]) => {
+        if (cancelled) {
+          return;
+        }
+
+        const handlePromise = App.addListener("appUrlOpen", (event) => {
+          const target = parsePaymentReturnUrl(event.url);
+          if (!target) {
+            return;
+          }
+
+          // Dismiss the in-app payment browser, then route to the deep-linked
+          // page (e.g. /payment/callback) inside the WebView.
+          closePaymentGateway().finally(() => {
+            router.navigate(target);
+          });
+        });
+
+        removeListener = () => {
+          handlePromise.then((handle) => handle.remove()).catch(() => {});
+        };
+      })
+      .catch((err) => {
+        console.warn("Failed to register deep link handler:", err);
+      });
+
+    return () => {
+      cancelled = true;
+      removeListener?.();
+    };
+  }, [router]);
+}
+
 // Create a wrapper component that includes all providers
 function AppWithProviders() {
-  const router = createBrowserRouter(
+  const [router] = useState<AppRouter>(() =>
+    createBrowserRouter(
     [
       {
         path: "/",
@@ -161,12 +286,16 @@ function AppWithProviders() {
         errorElement: <ErrorBoundary />,
       },
     ],
-    {
-      future: {
-        v7_startTransition: true,
-      },
-    }
+      {
+        future: {
+          v7_startTransition: true,
+        },
+      }
+    )
   );
+
+  useAndroidBackButton(router);
+  useDeepLinkRouting(router);
 
   return <RouterProvider router={router} />;
 }

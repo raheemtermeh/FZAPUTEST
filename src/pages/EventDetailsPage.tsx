@@ -11,6 +11,7 @@ import { handleImageErrorWithRetry, getDefaultVenueImage } from '../utils/imageR
 import { getEventImageUrl, handleEventImageError } from '../utils/eventImageUtils'
 import { useState, useEffect, useRef } from 'react'
 import { apiClient } from '../services/apiClient'
+import { openPaymentGateway } from '../utils/payment'
 
 // Helper function to format time range in 24-hour format
 function formatTimeRangeHelper(startTime: string, endTime: string, language: Language): string {
@@ -359,7 +360,7 @@ export default function EventDetailsPage() {
           eventId: eventData.id,
         }))
 
-        window.location.href = newReservation.payment_url
+        await openPaymentGateway(newReservation.payment_url)
         return
       }
       

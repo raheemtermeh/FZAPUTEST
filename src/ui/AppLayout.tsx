@@ -146,7 +146,7 @@ export default function AppLayout() {
     <div className={`min-h-dvh w-full relative flex flex-col ${isRTL ? 'rtl' : 'ltr'}`}>
       <ScrollToTop />
       {/* Header */}
-      <header className="px-3 sm:px-4 md:px-6 pt-3 sm:pt-4 md:pt-5 pb-2 sm:pb-3 sticky top-0 z-20">
+      <header className="header-safe-top px-3 sm:px-4 md:px-6 pb-2 sm:pb-3 sticky top-0 z-20">
         <div className="glass-card px-3 sm:px-4 md:px-6 py-2 sm:py-3 flex items-center justify-between">
           {/* Left side - Reservation Cart and Filter */}
           <div className={`flex items-center gap-1 sm:gap-2 md:gap-3 ${isRTL ? 'flex-row-reverse' : ''}`}>
@@ -254,7 +254,7 @@ export default function AppLayout() {
       </main>
 
       {/* Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 z-30 flex justify-center px-4 sm:px-6">
+      <nav className="fixed bottom-0 left-0 right-0 z-30 flex justify-center px-4 sm:px-6 nav-safe-bottom">
         <div className="w-full">
           <div className="glass-card px-2 sm:px-3 py-2 m-2 sm:m-3">
             <div className="grid grid-cols-5 gap-1 sm:gap-2">

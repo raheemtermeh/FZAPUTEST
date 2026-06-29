@@ -2,7 +2,7 @@
 <network-security-config>
     <!-- Allow HTTPS connections to the API -->
     <domain-config cleartextTrafficPermitted="false">
-        <domain includeSubdomains="true">api.beta.zoneco.org</domain>
+        <domain includeSubdomains="true">api.zoneco.org</domain>
         <domain includeSubdomains="true">zoneco.org</domain>
         <trust-anchors>
             <certificates src="system" />

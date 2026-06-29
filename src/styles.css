@@ -440,6 +440,41 @@
   animation: slide-up 0.3s ease-out;
 }
 
+/* Header safe-area top: adds ONLY the real status-bar/notch inset on top of the
+   header's original responsive top padding (pt-3 / sm:pt-4 / md:pt-5).
+   env(safe-area-inset-top) resolves to 0 on devices without an inset (and when
+   unsupported, via the 0px default), so the header keeps its exact original
+   position — no extra spacing, no fallback, no layout shift. Scoped to the header. */
+.header-safe-top {
+  padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+}
+
+@media (min-width: 640px) {
+  .header-safe-top {
+    padding-top: calc(1rem + env(safe-area-inset-top, 0px));
+  }
+}
+
+@media (min-width: 768px) {
+  .header-safe-top {
+    padding-top: calc(1.25rem + env(safe-area-inset-top, 0px));
+  }
+}
+
+/* Bottom-nav safe-area: applied to the fixed <nav> wrapper so its padding-bottom
+   lifts the ENTIRE bar (glass card included) above the system navigation bar — not
+   just the tab icons. This is purely additive: with no inset the padding is 0 and the
+   bar keeps its exact original position.
+
+   Value resolution: --safe-area-inset-bottom is injected natively by MainActivity
+   (it reads the real navigation-bar/cutout inset and works around the Android
+   WebView < 140 bug where env(safe-area-inset-bottom) wrongly reports 0). On web/PWA
+   and WebViews that report env() correctly, the var() falls back to env(); if neither
+   is present it resolves to 0 — so gesture/full-screen/desktop are unaffected. */
+.nav-safe-bottom {
+  padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+}
+
 /* Full Screen Support */
 html, body {
   width: 100%;

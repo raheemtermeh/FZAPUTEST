@@ -145,16 +145,27 @@ interface MapComponentProps {
   userLocation?: [number, number] | null // User's current location
 }
 
-// Component to handle map updates
+// Component to handle map updates. The first center is applied instantly; any
+// subsequent center/zoom change animates the camera (fly-to) so the user sees a
+// smooth transition to their location.
 function MapUpdater({ center, zoom }: { center?: [number, number]; zoom?: number }) {
   const map = useMap()
-  
+  const hasCentered = useRef(false)
+
   useEffect(() => {
-    if (center) {
-      map.setView(center, zoom || 13)
+    if (!center) return
+
+    const targetZoom = zoom ?? map.getZoom()
+
+    if (!hasCentered.current) {
+      map.setView(center, targetZoom)
+      hasCentered.current = true
+      return
     }
+
+    map.flyTo(center, targetZoom, { duration: 1.2 })
   }, [center, zoom, map])
-  
+
   return null
 }
 
@@ -270,9 +281,9 @@ const MapComponent: React.FC<MapComponentProps> = ({
     }
   }, [socialHubs.length])
 
-  // Memoize the map key to prevent unnecessary re-renders
-  // Only include center coordinates, not zoom to prevent zoom reset issues
-  const stableMapKey = useMemo(() => `map-${mapKey}-${center[0]}-${center[1]}`, [mapKey, center])
+  // Memoize the map key. Center is intentionally excluded so that recentering
+  // animates via MapUpdater instead of remounting the whole map.
+  const stableMapKey = useMemo(() => `map-${mapKey}`, [mapKey])
 
   // Sample venues data if none provided
   const sampleVenues: Venue[] = venues.length > 0 ? venues : [

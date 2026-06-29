@@ -13,6 +13,21 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Edge-to-edge stays enabled: the WebView draws full-screen behind the system
+             bars and the in-app safe-area spacing is controlled by CSS env(safe-area-inset-*).
+             Transparent bars let the web content render underneath them. -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <!-- Do not let the system add a contrast scrim over the transparent bars. -->
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <!-- Let content and safe-area insets extend into the display cutout in every
+             orientation (no letterboxing); CSS env(safe-area-inset-*) handles spacing. -->
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <!-- Dark system-bar icons, suitable for light content near the bars. Drive this
+             dynamically with @capacitor/status-bar if pages use dark backgrounds. -->
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 
 
