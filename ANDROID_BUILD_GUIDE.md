@@ -16,7 +16,7 @@ This guide explains how to build an APK for the FunZone Android app using Capaci
 - **App Name**: FunZone
 - **Target SDK**: API 35 (Android 15)
 - **Min SDK**: API 24 (Android 7.0)
-- **Backend API**: `https://api.beta.zoneco.org/api`
+- **Backend API**: `https://api.zoneco.org/api`
 
 ## Building the APK
 
@@ -121,7 +121,7 @@ keytool -genkey -v -keystore funzone-release-key.jks -keyalg RSA -keysize 2048 -
 ## Network Configuration
 
 The app is configured to connect to:
-- **Backend API**: `https://api.beta.zoneco.org/api`
+- **Backend API**: `https://api.zoneco.org/api`
 - Network security is configured in `android/app/src/main/res/xml/network_security_config.xml`
 - HTTPS is enforced (cleartext traffic is disabled)
 
@@ -139,7 +139,7 @@ The app is configured to connect to:
 
 ### API Connection Issues
 - Verify network security config allows the API domain
-- Check that `https://api.beta.zoneco.org` is accessible
+- Check that `https://api.zoneco.org` is accessible
 - Ensure INTERNET permission is in AndroidManifest.xml
 
 ### APK Not Installing

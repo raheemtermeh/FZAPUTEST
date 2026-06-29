@@ -116,7 +116,8 @@ export default function CommentForm({ eventId, socialHubId, onClose }: CommentFo
       if (socialHubId) {
         try {
           const batchResponse = await apiService.socialHubs.getWithRelated(socialHubId)
-          dispatch({ type: 'set_events', events: batchResponse.events })
+          // Refresh only the venue-scoped comments/ratings; don't replace the
+          // global events catalog with this venue's subset.
           dispatch({ type: 'set_comments', comments: batchResponse.comments })
           dispatch({ type: 'set_ratings', ratings: batchResponse.ratings })
         } catch (error) {

@@ -177,30 +177,61 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   </React.StrictMode>
 );
 
-// Register service worker with forced update on each deployment
-// CACHE_NAME in sw.js uses {{BUILD_TIME}} which is replaced at Docker build time
-// When the SW file bytes differ, browsers automatically detect and activate the new SW
+// In the native app the web assets are bundled inside the APK and served
+// locally, so a cache-first service worker only adds a stale-content layer that
+// stops new builds from showing. We therefore register the SW on the real web
+// only. Inside Capacitor we instead remove any service worker left over from a
+// previous build and wipe its caches so the freshly bundled assets are used.
+const runningInCapacitor =
+  typeof window !== "undefined" &&
+  ((window as any).Capacitor !== undefined ||
+    (window as any).capacitor !== undefined ||
+    navigator.userAgent.includes("Capacitor"));
+
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
+  if (runningInCapacitor) {
     navigator.serviceWorker
-      .register("/sw.js")
-      .then((reg) => {
-        console.log("ServiceWorker registered:", reg.scope);
-        // Listen for updates and reload page when new SW is ready
-        reg.addEventListener("updatefound", () => {
-          const newWorker = reg.installing;
-          if (newWorker) {
-            newWorker.addEventListener("statechange", () => {
-              if (newWorker.state === "activated" && navigator.serviceWorker.controller) {
-                console.log("New SW activated, reloading for fresh content");
-                window.location.reload();
-              }
-            });
-          }
-        });
+      .getRegistrations()
+      .then((registrations) => {
+        registrations.forEach((registration) => registration.unregister());
       })
-      .catch((err) => console.warn("ServiceWorker registration failed:", err));
-  });
+      .catch(() => {
+        // Ignore: nothing to unregister
+      });
+    if ("caches" in window) {
+      caches
+        .keys()
+        .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+        .catch(() => {
+          // Ignore: cache clearing is best-effort
+        });
+    }
+  } else {
+    // Web (PWA): register the service worker and reload once a new one activates
+    // so users get fresh content after a deployment.
+    window.addEventListener("load", () => {
+      navigator.serviceWorker
+        .register("/sw.js")
+        .then((reg) => {
+          console.log("ServiceWorker registered:", reg.scope);
+          reg.addEventListener("updatefound", () => {
+            const newWorker = reg.installing;
+            if (newWorker) {
+              newWorker.addEventListener("statechange", () => {
+                if (
+                  newWorker.state === "activated" &&
+                  navigator.serviceWorker.controller
+                ) {
+                  console.log("New SW activated, reloading for fresh content");
+                  window.location.reload();
+                }
+              });
+            }
+          });
+        })
+        .catch((err) => console.warn("ServiceWorker registration failed:", err));
+    });
+  }
 }
 
 // Clear image cache on app startup in Capacitor to prevent stale images

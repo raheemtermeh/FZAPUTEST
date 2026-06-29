@@ -50,10 +50,12 @@ export default function VenueDetailPage() {
         // OPTIMIZED: Single batch API call instead of 4 separate calls
         const batchResponse = await apiService.socialHubs.getWithRelated(id)
         
-        // Set all data from single response
+        // Set all data from single response.
+        // Keep this venue's events in local state only; overwriting the global
+        // events list with a venue-scoped subset makes other screens look empty
+        // and forces them to re-download the full catalog.
         setVenueData(batchResponse.social_hub)
         setVenueEvents(batchResponse.events)
-        dispatch({ type: 'set_events', events: batchResponse.events })
         dispatch({ type: 'set_comments', comments: batchResponse.comments })
         dispatch({ type: 'set_ratings', ratings: batchResponse.ratings })
         
@@ -72,7 +74,9 @@ export default function VenueDetailPage() {
     }
     
     fetchVenueData()
-  }, [id, dispatch, state.socialHubs])
+    // Only refetch when the venue id changes; depending on state.socialHubs
+    // would re-run this batch request whenever the global hub list updates.
+  }, [id, dispatch])
   
   // Reset photos section index when switching to photos tab
   useEffect(() => {

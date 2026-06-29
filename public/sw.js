@@ -5,8 +5,22 @@
 const CACHE_NAME = 'funzone-cache-{{BUILD_TIME}}';
 const OFFLINE_URLS = ['./', 'index.html'];
 
+// Inside the Capacitor native WebView the web assets are bundled in the APK and
+// served from localhost (Android) / capacitor: (iOS). A cache-first worker here
+// only serves stale content and hides new builds. When we detect that context
+// the worker self-destructs: it caches nothing, deletes every existing cache,
+// unregisters itself, and reloads open clients so requests hit the freshly
+// bundled assets. On a real web host the original PWA caching behaviour is kept.
+const IS_NATIVE_WEBVIEW =
+  self.location.protocol === 'capacitor:' ||
+  self.location.hostname === 'localhost';
+
 // ---- Force skip waiting on install ----
 self.addEventListener('install', (event) => {
+  if (IS_NATIVE_WEBVIEW) {
+    self.skipWaiting();
+    return;
+  }
   console.log(`[SW] Installing ${CACHE_NAME}`);
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -18,6 +32,20 @@ self.addEventListener('install', (event) => {
 
 // ---- On activate, delete ALL old caches immediately ----
 self.addEventListener('activate', (event) => {
+  if (IS_NATIVE_WEBVIEW) {
+    event.waitUntil(
+      caches
+        .keys()
+        .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+        .then(() => self.registration.unregister())
+        .then(() => self.clients.matchAll({ type: 'window' }))
+        .then((clients) => clients.forEach((client) => client.navigate(client.url)))
+        .catch(() => {
+          // Best-effort cleanup; ignore failures
+        })
+    );
+    return;
+  }
   console.log(`[SW] Activating ${CACHE_NAME}`);
   event.waitUntil(
     caches.keys().then((keys) => {
@@ -37,6 +65,10 @@ self.addEventListener('activate', (event) => {
 
 // ---- Cache-first strategy for static assets ----
 self.addEventListener('fetch', (event) => {
+  // Native WebView: never intercept, always use the bundled assets.
+  if (IS_NATIVE_WEBVIEW) {
+    return;
+  }
   const { request } = event;
   const url = new URL(request.url);
 

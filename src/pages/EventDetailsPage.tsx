@@ -451,7 +451,9 @@ export default function EventDetailsPage() {
     }
     
     fetchEventData()
-  }, [id, state.events])
+    // Only refetch when the event id changes; depending on state.events would
+    // re-issue this request every time the global catalog updates.
+  }, [id])
   
   if (loading) {
     return (

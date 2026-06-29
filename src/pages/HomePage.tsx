@@ -28,9 +28,9 @@ export default function HomePage() {
     // Only run when on home page
     if (location.pathname !== '/') return
 
-    const refreshData = async (forceRefresh: boolean = true) => {
+    const refreshData = async (forceRefresh: boolean = false) => {
       try {
-        // Reload events with 1 minute cache, but force refresh on page load
+        // Reload events using the 1 minute cache (cache hits avoid network requests)
         dispatch({ type: 'set_loading', key: 'events', value: true })
         const events = await apiUtils.getAllEvents(undefined, forceRefresh)
         dispatch({ type: 'set_events', events: events })
@@ -40,7 +40,7 @@ export default function HomePage() {
       }
 
       try {
-        // Reload social hubs with 1 minute cache, but force refresh on page load
+        // Reload social hubs using the 1 minute cache (cache hits avoid network requests)
         dispatch({ type: 'set_loading', key: 'socialHubs', value: true })
         const socialHubs = await apiUtils.getAllSocialHubs(undefined, forceRefresh)
         // Filter out inactive venues and sort by average rating (highest first) for popular venues display
@@ -59,9 +59,9 @@ export default function HomePage() {
       // Event categories are loaded by apiStore, no need to reload them here
     }
 
-    // Always force refresh when visiting home page (bypasses cache)
-    // Cache will be used for subsequent requests within 1 minute
-    refreshData(true)
+    // Use the cache on navigation; the 1 minute TTL keeps data fresh while
+    // avoiding a full re-download of the catalog on every visit.
+    refreshData(false)
   }, [location.pathname, dispatch])
 
   // Default categories order as specified
