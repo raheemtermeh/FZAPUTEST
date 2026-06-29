@@ -1,170 +1,153 @@
 // FunZone Service Worker
-// BUILD_TIME is replaced at Docker build time via sed
-// This forces a unique cache name and triggers SW updates on every deployment
+// BUILD_TIME is replaced at Docker build time via sed.
+// In local dev the placeholder is NOT replaced, so CACHE_NAME still contains a
+// '{' brace. In that case we treat it as development and SELF-DESTRUCT: clear
+// all caches, reload open tabs, and unregister, so the latest code always loads
+// (a stale cache-first bundle was causing background API polling in dev).
 
 const CACHE_NAME = 'funzone-cache-{{BUILD_TIME}}';
 const OFFLINE_URLS = ['./', 'index.html'];
+const IS_DEV = CACHE_NAME.includes('{');
 
 // Inside the Capacitor native WebView the web assets are bundled in the APK and
 // served from localhost (Android) / capacitor: (iOS). A cache-first worker here
-// only serves stale content and hides new builds. When we detect that context
-// the worker self-destructs: it caches nothing, deletes every existing cache,
-// unregisters itself, and reloads open clients so requests hit the freshly
-// bundled assets. On a real web host the original PWA caching behaviour is kept.
+// only serves stale content and hides new builds, so we treat it like dev and
+// self-destruct. On a real web host (production) the PWA caching behaviour is kept.
 const IS_NATIVE_WEBVIEW =
   self.location.protocol === 'capacitor:' ||
   self.location.hostname === 'localhost';
 
-// ---- Force skip waiting on install ----
-self.addEventListener('install', (event) => {
-  if (IS_NATIVE_WEBVIEW) {
+const SELF_DESTRUCT = IS_DEV || IS_NATIVE_WEBVIEW;
+
+if (SELF_DESTRUCT) {
+  self.addEventListener('install', () => {
     self.skipWaiting();
-    return;
-  }
-  console.log(`[SW] Installing ${CACHE_NAME}`);
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(OFFLINE_URLS);
-    })
-  );
-  self.skipWaiting();
-});
+  });
 
-// ---- On activate, delete ALL old caches immediately ----
-self.addEventListener('activate', (event) => {
-  if (IS_NATIVE_WEBVIEW) {
+  self.addEventListener('activate', (event) => {
     event.waitUntil(
-      caches
-        .keys()
-        .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
-        .then(() => self.registration.unregister())
-        .then(() => self.clients.matchAll({ type: 'window' }))
-        .then((clients) => clients.forEach((client) => client.navigate(client.url)))
-        .catch(() => {
-          // Best-effort cleanup; ignore failures
-        })
-    );
-    return;
-  }
-  console.log(`[SW] Activating ${CACHE_NAME}`);
-  event.waitUntil(
-    caches.keys().then((keys) => {
-      // Delete ALL caches that match the funzone-cache-* pattern
-      return Promise.all(
-        keys
-          .filter((key) => key.startsWith('funzone-cache-'))
-          .map((key) => {
-            console.log(`[SW] Deleting old cache: ${key}`);
-            return caches.delete(key);
-          })
-      );
-    })
-  );
-  self.clients.claim();
-});
-
-// ---- Cache-first strategy for static assets ----
-self.addEventListener('fetch', (event) => {
-  // Native WebView: never intercept, always use the bundled assets.
-  if (IS_NATIVE_WEBVIEW) {
-    return;
-  }
-  const { request } = event;
-  const url = new URL(request.url);
-
-  // Only handle GET requests
-  if (request.method !== 'GET') {
-    return;
-  }
-
-  // Skip non-http/https requests (e.g. chrome-extension)
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    return;
-  }
-
-  // Skip service worker itself to avoid caching the old version
-  if (url.pathname.includes('sw.js')) {
-    return;
-  }
-
-  // Don't cache images - always fetch fresh from network
-  // This prevents stale image caching issues in Capacitor
-  const isImage = request.headers.get('Accept')?.includes('image') ||
-                  url.pathname.match(/\.(jpg|jpeg|png|gif|webp|svg|bmp|ico)(\?.*)?$/i);
-
-  if (isImage) {
-    // For images, always fetch from network with no-cache headers
-    event.respondWith(
-      fetch(request, {
-        cache: 'no-cache',
-        headers: {
-          ...request.headers,
-          'Cache-Control': 'no-cache, no-store, must-revalidate',
-          'Pragma': 'no-cache',
-          'Expires': '0'
-        }
-      }).catch(() => {
-        // If network fails, try cache as fallback
-        return caches.match(request);
-      })
-    );
-    return;
-  }
-
-  event.respondWith(
-    caches.match(request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-
-      return fetch(request)
-        .then((networkResponse) => {
-          // Only cache basic successful responses
-          if (
-            !networkResponse ||
-            networkResponse.status !== 200 ||
-            networkResponse.type !== 'basic'
-          ) {
-            return networkResponse;
+      (async () => {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((key) => caches.delete(key)));
+        await self.clients.claim();
+        const clients = await self.clients.matchAll({ type: 'window' });
+        clients.forEach((client) => {
+          try {
+            client.navigate(client.url);
+          } catch (e) {
+            // Ignore navigation failures
           }
-
-          const responseToCache = networkResponse.clone();
-          caches
-            .open(CACHE_NAME)
-            .then((cache) => cache.put(request, responseToCache))
-            .catch(() => {
-              // Ignore cache put failures; serve the network response
-            });
-
-          return networkResponse;
-        })
-        .catch(() => caches.match('index.html'));
-    })
-  );
-});
-
-// Handle cache clearing messages
-self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'CLEAR_IMAGE_CACHE') {
+        });
+        await self.registration.unregister();
+      })()
+    );
+  });
+  // No fetch handler here: every request goes straight to the network / the
+  // freshly bundled native assets.
+} else {
+  // ---- Production web: cache-first with per-build cache busting ----
+  self.addEventListener('install', (event) => {
+    console.log(`[SW] Installing ${CACHE_NAME}`);
     event.waitUntil(
-      caches.keys().then((cacheNames) =>
+      caches.open(CACHE_NAME).then((cache) => cache.addAll(OFFLINE_URLS))
+    );
+    self.skipWaiting();
+  });
+
+  self.addEventListener('activate', (event) => {
+    console.log(`[SW] Activating ${CACHE_NAME}`);
+    event.waitUntil(
+      caches.keys().then((keys) =>
         Promise.all(
-          cacheNames.map((cacheName) => {
-            return caches.open(cacheName).then((cache) => {
-              return cache.keys().then((keys) => {
-                return Promise.all(
-                  keys
-                    .filter((request) => {
-                      const url = new URL(request.url)
-                      return url.pathname.match(/\.(jpg|jpeg|png|gif|webp|svg|bmp|ico)(\?.*)?$/i)
-                    })
-                    .map((request) => cache.delete(request))
-                )
-              })
-            })
-          })
+          keys
+            .filter((key) => key.startsWith('funzone-cache-'))
+            .map((key) => caches.delete(key))
         )
       )
-    )
-  }
-})
+    );
+    self.clients.claim();
+  });
+
+  self.addEventListener('fetch', (event) => {
+    const { request } = event;
+    const url = new URL(request.url);
+
+    if (request.method !== 'GET') return;
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+    if (url.pathname.includes('sw.js')) return;
+
+    // Don't cache images - always fetch fresh from network. This prevents stale
+    // image caching issues (the same reason images are bypassed in Capacitor).
+    const isImage = request.headers.get('Accept')?.includes('image') ||
+                    url.pathname.match(/\.(jpg|jpeg|png|gif|webp|svg|bmp|ico)(\?.*)?$/i);
+
+    if (isImage) {
+      event.respondWith(
+        fetch(request, {
+          cache: 'no-cache',
+          headers: {
+            ...request.headers,
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'Pragma': 'no-cache',
+            'Expires': '0'
+          }
+        }).catch(() => caches.match(request))
+      );
+      return;
+    }
+
+    event.respondWith(
+      caches.match(request).then((cachedResponse) => {
+        if (cachedResponse) return cachedResponse;
+
+        return fetch(request)
+          .then((networkResponse) => {
+            if (
+              !networkResponse ||
+              networkResponse.status !== 200 ||
+              networkResponse.type !== 'basic'
+            ) {
+              return networkResponse;
+            }
+
+            const responseToCache = networkResponse.clone();
+            caches
+              .open(CACHE_NAME)
+              .then((cache) => cache.put(request, responseToCache))
+              .catch(() => {
+                // Ignore cache put failures; serve the network response
+              });
+
+            return networkResponse;
+          })
+          .catch(() => caches.match('index.html'));
+      })
+    );
+  });
+
+  // Handle cache clearing messages (used to flush stale images at runtime)
+  self.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'CLEAR_IMAGE_CACHE') {
+      event.waitUntil(
+        caches.keys().then((cacheNames) =>
+          Promise.all(
+            cacheNames.map((cacheName) => {
+              return caches.open(cacheName).then((cache) => {
+                return cache.keys().then((keys) => {
+                  return Promise.all(
+                    keys
+                      .filter((request) => {
+                        const u = new URL(request.url)
+                        return u.pathname.match(/\.(jpg|jpeg|png|gif|webp|svg|bmp|ico)(\?.*)?$/i)
+                      })
+                      .map((request) => cache.delete(request))
+                  )
+                })
+              })
+            })
+          )
+        )
+      )
+    }
+  })
+}

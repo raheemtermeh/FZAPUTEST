@@ -420,14 +420,22 @@ export default function ReservationsPage() {
                                     // Refresh wallet balance after cancellation (refund is processed)
                                     await fetchWalletBalance()
                                   }
-                                  alert(t('common.reservationCancelled'))
+                                  dispatch({
+                                    type: 'show_notification',
+                                    message: t('common.reservationCancelled'),
+                                    notificationType: 'success'
+                                  })
                                   if (selectedStatus === 'confirmed') {
                                     setSelectedStatus('cancelled')
                                     setSearchParams({ status: 'cancelled' })
                                   }
                                 } catch (error) {
                                   console.error('Failed to cancel reservation:', error)
-                                  alert(t('common.failedToCancelReservation'))
+                                  dispatch({
+                                    type: 'show_notification',
+                                    message: t('common.failedToCancelReservation'),
+                                    notificationType: 'error'
+                                  })
                                 }
                               }
                             }}
@@ -599,14 +607,22 @@ export default function ReservationsPage() {
                                       console.error('Failed to refresh reservations:', refreshError)
                                     }
                                   }
-                                  alert(t('common.reservationCancelled'))
+                                  dispatch({
+                                    type: 'show_notification',
+                                    message: t('common.reservationCancelled'),
+                                    notificationType: 'success'
+                                  })
                                   if (selectedStatus === 'confirmed') {
                                     setSelectedStatus('cancelled')
                                     setSearchParams({ status: 'cancelled' })
                                   }
                                 } catch (error) {
                                   console.error('Failed to cancel reservation:', error)
-                                  alert(t('common.failedToCancelReservation'))
+                                  dispatch({
+                                    type: 'show_notification',
+                                    message: t('common.failedToCancelReservation'),
+                                    notificationType: 'error'
+                                  })
                                 }
                               }
                             }}

@@ -455,8 +455,10 @@ export default function HomePage() {
         
         if (categoriesWithEvents.length === 0) return null
         
-        // Select a random category (truly random on each page refresh)
-        const randomIndex = Math.floor(Math.random() * categoriesWithEvents.length)
+        // Select a random category using crypto.getRandomValues for better randomness
+        const randomBytes = new Uint8Array(1);
+        crypto.getRandomValues(randomBytes);
+        const randomIndex = Math.floor((randomBytes[0] / 255) * categoriesWithEvents.length)
         const randomCategory = categoriesWithEvents[randomIndex]
         
         // Get events for this category

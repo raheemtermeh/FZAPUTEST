@@ -179,36 +179,43 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 
 // In the native app the web assets are bundled inside the APK and served
 // locally, so a cache-first service worker only adds a stale-content layer that
-// stops new builds from showing. We therefore register the SW on the real web
-// only. Inside Capacitor we instead remove any service worker left over from a
-// previous build and wipe its caches so the freshly bundled assets are used.
+// stops new builds from showing. Inside Capacitor we remove any service worker
+// left over from a previous build and wipe its caches so the freshly bundled
+// assets are used. On the real web we only register the SW in production:
+// CACHE_NAME in sw.js uses {{BUILD_TIME}} which is replaced at Docker build time,
+// so in development that placeholder is never replaced and a cache-first SW would
+// keep serving a stale bundle. We therefore clean up SW/caches in dev instead.
 const runningInCapacitor =
   typeof window !== "undefined" &&
   ((window as any).Capacitor !== undefined ||
     (window as any).capacitor !== undefined ||
     navigator.userAgent.includes("Capacitor"));
 
-if ("serviceWorker" in navigator) {
-  if (runningInCapacitor) {
-    navigator.serviceWorker
-      .getRegistrations()
-      .then((registrations) => {
-        registrations.forEach((registration) => registration.unregister());
-      })
+const unregisterServiceWorkersAndClearCaches = () => {
+  navigator.serviceWorker
+    .getRegistrations()
+    .then((registrations) => {
+      registrations.forEach((registration) => registration.unregister());
+    })
+    .catch(() => {
+      // Ignore: nothing to unregister
+    });
+  if ("caches" in window) {
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
       .catch(() => {
-        // Ignore: nothing to unregister
+        // Ignore: cache clearing is best-effort
       });
-    if ("caches" in window) {
-      caches
-        .keys()
-        .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
-        .catch(() => {
-          // Ignore: cache clearing is best-effort
-        });
-    }
+  }
+};
+
+if ("serviceWorker" in navigator) {
+  if (runningInCapacitor || !import.meta.env.PROD) {
+    unregisterServiceWorkersAndClearCaches();
   } else {
-    // Web (PWA): register the service worker and reload once a new one activates
-    // so users get fresh content after a deployment.
+    // Web (PWA), production only: register the service worker and reload once a
+    // new one activates so users get fresh content after a deployment.
     window.addEventListener("load", () => {
       navigator.serviceWorker
         .register("/sw.js")

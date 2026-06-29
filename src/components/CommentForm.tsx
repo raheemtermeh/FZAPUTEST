@@ -95,7 +95,11 @@ export default function CommentForm({ eventId, socialHubId, onClose }: CommentFo
       // Create comment data for API - require event
       const targetEventId = eventId || selectedEventId
       if (!targetEventId) {
-        alert('لطفاً رویدادی را انتخاب کنید')
+        dispatch({
+          type: 'show_notification',
+          message: 'لطفاً رویدادی را انتخاب کنید',
+          notificationType: 'error'
+        })
         return
       }
 
@@ -140,9 +144,17 @@ export default function CommentForm({ eventId, socialHubId, onClose }: CommentFo
       if (error.response?.data?.event || error.response?.data?.non_field_errors) {
         const errorMessage = error.response.data.event?.[0] || error.response.data.non_field_errors?.[0]
         if (errorMessage && errorMessage.includes('حضور نداشتید')) {
-          alert('شما در رویداد برگزار شده حضور نداشتید')
+          dispatch({
+            type: 'show_notification',
+            message: 'شما در رویداد برگزار شده حضور نداشتید',
+            notificationType: 'error'
+          })
         } else {
-          alert(t('pages.reviews.submitFailed'))
+          dispatch({
+            type: 'show_notification',
+            message: t('pages.reviews.submitFailed'),
+            notificationType: 'error'
+          })
         }
       } else {
         alert(t('pages.reviews.submitFailed'))

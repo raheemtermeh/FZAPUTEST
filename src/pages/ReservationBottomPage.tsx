@@ -131,7 +131,11 @@ export default function ReservationBottomPage() {
     } catch (error) {
       console.error('Failed to create reservation:', error)
       // Show user-friendly error message
-      alert(`Failed to create reservation: ${error instanceof Error ? error.message : 'Unknown error'}. Please try again.`)
+      dispatch({
+        type: 'show_notification',
+        message: `Failed to create reservation: ${error instanceof Error ? error.message : 'Unknown error'}. Please try again.`,
+        notificationType: 'error'
+      })
     } finally {
       setIsLoading(false)
     }

@@ -47,9 +47,6 @@ export default function ProfilePage() {
   useEffect(() => {
     if (state.auth.isLoggedIn && state.auth.user) {
       fetchUnreadCount()
-      // Poll every 30 seconds for new messages
-      const interval = setInterval(fetchUnreadCount, 30000)
-      return () => clearInterval(interval)
     } else {
       setUnreadCount(0)
     }
@@ -224,7 +221,11 @@ export default function ProfilePage() {
     // Require exactly 10 digits and construct +98 number
     const digitsOnly = (newPhoneDigits || '').replace(/[^\d]/g, '')
     if (digitsOnly.length !== 10 || !digitsOnly.startsWith('9')) {
-      alert('Please enter a valid Iranian mobile (10 digits starting with 9)')
+      dispatch({
+        type: 'show_notification',
+        message: 'Please enter a valid Iranian mobile (10 digits starting with 9)',
+        notificationType: 'error'
+      })
       return
     }
     const fullNumber = `+98${digitsOnly}`
@@ -236,7 +237,11 @@ export default function ProfilePage() {
       setPhoneVerificationStep('code')
     } catch (error) {
       console.error('Failed to send verification code:', error)
-      alert('Failed to send verification code. Please try again.')
+      dispatch({
+        type: 'show_notification',
+        message: 'Failed to send verification code. Please try again.',
+        notificationType: 'error'
+      })
     } finally {
       setIsVerifyingPhone(false)
     }
@@ -261,10 +266,18 @@ export default function ProfilePage() {
       setPhoneVerificationStep('phone')
       setVerificationCode('')
       setNewPhoneNumber('')
-      alert('Phone number updated successfully!')
+      dispatch({
+        type: 'show_notification',
+        message: 'Phone number updated successfully!',
+        notificationType: 'success'
+      })
     } catch (error) {
       console.error('Phone verification failed:', error)
-      alert('Phone verification failed. Please try again.')
+      dispatch({
+        type: 'show_notification',
+        message: 'Phone verification failed. Please try again.',
+        notificationType: 'error'
+      })
     } finally {
       setIsVerifyingPhone(false)
     }
@@ -275,13 +288,21 @@ export default function ProfilePage() {
 
     // Validate national code if provided
     if (formData.national_code && formData.national_code.length !== 10) {
-      alert('کد ملی باید دقیقاً ۱۰ رقم باشد')
+      dispatch({
+        type: 'show_notification',
+        message: 'کد ملی باید دقیقاً ۱۰ رقم باشد',
+        notificationType: 'error'
+      })
       return
     }
 
     // Validate IBAN if provided (must be exactly 24 digits)
     if (formData.iban && formData.iban.length !== 24) {
-      alert(t('wallet.ibanMustBe24Digits') || 'شماره شبا باید دقیقاً ۲۴ رقم باشد')
+      dispatch({
+        type: 'show_notification',
+        message: t('wallet.ibanMustBe24Digits') || 'شماره شبا باید دقیقاً ۲۴ رقم باشد',
+        notificationType: 'error'
+      })
       return
     }
 
@@ -324,7 +345,11 @@ export default function ProfilePage() {
       setTimeout(() => setShowSuccessMessage(false), 3000)
     } catch (error: any) {
       console.error('Failed to update profile:', error)
-      alert(error.message || 'Failed to update profile')
+      dispatch({
+        type: 'show_notification',
+        message: error.message || 'Failed to update profile',
+        notificationType: 'error'
+      })
     }
   }
 

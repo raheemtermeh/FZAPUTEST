@@ -93,7 +93,6 @@ export default function AppLayout() {
         }
 
         fetchUnreadCount()
-        intervalRef.current = window.setInterval(fetchUnreadCount, 30000)
       }
     } else {
       // Logout: clear interval and reset count/cache

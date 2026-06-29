@@ -36,12 +36,6 @@ export default function SupportPage() {
     if (state.auth.isLoggedIn && state.auth.user) {
       fetchTickets()
       fetchUnreadCount()
-      // Poll every 30 seconds for new messages
-      const interval = setInterval(() => {
-        fetchTickets()
-        fetchUnreadCount()
-      }, 30000)
-      return () => clearInterval(interval)
     }
   }, [state.auth.isLoggedIn, state.auth.user])
 
@@ -141,7 +135,11 @@ export default function SupportPage() {
     })
     
     if (validFiles.length !== files.length) {
-      alert(t('pages.support.imageUploadError'))
+      dispatch({
+        type: 'show_notification',
+        message: t('pages.support.imageUploadError'),
+        notificationType: 'error'
+      })
     }
     
     // Store files for upload (File objects in state)

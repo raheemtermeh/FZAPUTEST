@@ -16,26 +16,14 @@ interface LanguageProviderProps {
 
 // Function to detect user's preferred language
 const detectUserLanguage = (): Language => {
-  // First check localStorage
+  // First check localStorage - if user has saved a preference, use it
   const savedLanguage = localStorage.getItem('funzone-language') as Language
   if (savedLanguage && supportedLanguages.includes(savedLanguage)) {
     return savedLanguage
   }
 
-  // Then check browser language
-  const browserLanguage = navigator.language.toLowerCase()
-  
-  // Check for Persian/Farsi
-  if (browserLanguage.startsWith('fa') || browserLanguage.includes('persian') || browserLanguage.includes('farsi')) {
-    return 'fa'
-  }
-  
-  // Check for English
-  if (browserLanguage.startsWith('en')) {
-    return 'en'
-  }
-
-  // Default fallback
+  // For first-time users, default to Persian (fa)
+  // Skip browser language detection to ensure Persian is the initial language
   return defaultLanguage
 }
 
