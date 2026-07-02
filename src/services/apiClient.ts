@@ -1,5 +1,6 @@
 // Centralized API client for all API requests
 import { API_CONFIG } from '../config/api'
+import { getClientPlatform } from '../utils/platform'
 import { cacheService } from './cacheService'
 
 interface CacheOptions {
@@ -54,6 +55,25 @@ class ApiClient {
   private getAuthHeaders(): Record<string, string> {
     const token = localStorage.getItem('access_token')
     return token ? { 'Authorization': `Bearer ${token}` } : {}
+  }
+
+  /**
+   * Platform headers so the backend can choose independent return URLs for
+   * web vs Android APK payment flows.
+   */
+  private getPlatformHeaders(): Record<string, string> {
+    if (typeof window === 'undefined') {
+      return {}
+    }
+    return { 'X-Client-Platform': getClientPlatform() }
+  }
+
+  private getRequestHeaders(): Record<string, string> {
+    return {
+      'Content-Type': 'application/json',
+      ...this.getAuthHeaders(),
+      ...this.getPlatformHeaders(),
+    }
   }
 
   /**
@@ -158,9 +178,8 @@ class ApiClient {
     const response = await fetch(url.toString(), {
       method: 'GET',
       headers: {
-        'Content-Type': 'application/json',
         'Accept': 'application/json',
-        ...this.getAuthHeaders(),
+        ...this.getRequestHeaders(),
       },
     })
     
@@ -204,10 +223,7 @@ class ApiClient {
   async post<T>(endpoint: string, data?: any, invalidateCache?: string[]): Promise<T> {
     const response = await fetch(this.getUrl(endpoint), {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...this.getAuthHeaders(),
-      },
+      headers: this.getRequestHeaders(),
       body: data ? JSON.stringify(data) : undefined,
     })
 
@@ -274,10 +290,7 @@ class ApiClient {
   async put<T>(endpoint: string, data?: any, invalidateCache?: string[]): Promise<T> {
     const response = await fetch(this.getUrl(endpoint), {
       method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        ...this.getAuthHeaders(),
-      },
+      headers: this.getRequestHeaders(),
       body: data ? JSON.stringify(data) : undefined,
     })
 
@@ -315,10 +328,7 @@ class ApiClient {
   async patch<T>(endpoint: string, data?: any, invalidateCache?: string[]): Promise<T> {
     const response = await fetch(this.getUrl(endpoint), {
       method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        ...this.getAuthHeaders(),
-      },
+      headers: this.getRequestHeaders(),
       body: data ? JSON.stringify(data) : undefined,
     })
 
@@ -356,10 +366,7 @@ class ApiClient {
   async delete<T>(endpoint: string, invalidateCache?: string[]): Promise<T> {
     const response = await fetch(this.getUrl(endpoint), {
       method: 'DELETE',
-      headers: {
-        'Content-Type': 'application/json',
-        ...this.getAuthHeaders(),
-      },
+      headers: this.getRequestHeaders(),
     })
 
     if (!response.ok) {

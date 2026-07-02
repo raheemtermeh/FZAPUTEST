@@ -440,25 +440,11 @@
   animation: slide-up 0.3s ease-out;
 }
 
-/* Header safe-area top: adds ONLY the real status-bar/notch inset on top of the
-   header's original responsive top padding (pt-3 / sm:pt-4 / md:pt-5).
-   env(safe-area-inset-top) resolves to 0 on devices without an inset (and when
-   unsupported, via the 0px default), so the header keeps its exact original
-   position — no extra spacing, no fallback, no layout shift. Scoped to the header. */
+/* Header safe-area top: driven only by the current safe-area inset.
+   This avoids hardcoded top offsets and keeps spacing device-dependent
+   across notch/no-notch phones, tablets, and foldables. */
 .header-safe-top {
-  padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
-}
-
-@media (min-width: 640px) {
-  .header-safe-top {
-    padding-top: calc(1rem + env(safe-area-inset-top, 0px));
-  }
-}
-
-@media (min-width: 768px) {
-  .header-safe-top {
-    padding-top: calc(1.25rem + env(safe-area-inset-top, 0px));
-  }
+  padding-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
 }
 
 /* Bottom-nav safe-area: applied to the fixed <nav> wrapper so its padding-bottom
@@ -473,6 +459,24 @@
    is present it resolves to 0 — so gesture/full-screen/desktop are unaffected. */
 .nav-safe-bottom {
   padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+}
+
+/* Keep current visual spacing as the floor, while guaranteeing every page can
+   scroll its last element fully above the fixed footer + safe area. */
+.app-main-safe-bottom {
+  padding-bottom: max(5rem, var(--app-footer-height, 0px));
+}
+
+@media (min-width: 640px) {
+  .app-main-safe-bottom {
+    padding-bottom: max(6rem, var(--app-footer-height, 0px));
+  }
+}
+
+@media (min-width: 768px) {
+  .app-main-safe-bottom {
+    padding-bottom: max(7rem, var(--app-footer-height, 0px));
+  }
 }
 
 /* Full Screen Support */

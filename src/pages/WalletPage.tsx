@@ -4,7 +4,7 @@ import { useStore } from '../state/apiStore'
 import { useLanguage } from '../contexts/LanguageContext'
 import { formatCurrency, formatDate, formatNumberWithCommas, parseFormattedNumber, toPersianNumbers, toEnglishNumbers } from '../utils/persianNumbers'
 import { apiClient } from '../services/apiClient'
-import { openPaymentGateway } from '../utils/payment'
+import { openPaymentGateway, getPaymentRequestMetadata } from '../utils/payment'
 import BackButton from '../components/BackButton'
 import Icon from '../components/Icon'
 
@@ -111,7 +111,8 @@ export default function WalletPage() {
         message: string
       }>('/customers/wallet/deposit/', {
         amount: amount,
-        description: t('wallet.depositToWallet')
+        description: t('wallet.depositToWallet'),
+        ...getPaymentRequestMetadata(),
       })
       
       if (response.success && response.payment_url) {

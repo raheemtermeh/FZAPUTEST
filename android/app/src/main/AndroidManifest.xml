@@ -25,26 +25,30 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Custom-scheme deep link fallback for payment returns
+            <!-- Custom-scheme deep link for payment returns
                  (e.g. com.zoneco.funzone://payment/callback?Authority=...). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="com.zoneco.funzone" />
+                <data
+                    android:scheme="com.zoneco.funzone"
+                    android:host="payment"
+                    android:pathPrefix="/callback" />
             </intent-filter>
 
-            <!-- HTTPS App Link: claim the payment callback URL the backend
-                 redirects to so the gateway return reopens the app instead of
-                 the system browser. Requires a verified
-                 https://zoneco.org/.well-known/assetlinks.json to skip the
-                 disambiguation dialog. -->
+            <!-- HTTPS App Links: claim payment return URLs so a verified
+                 assetlinks.json can reopen the APK from the payment Custom Tab.
+                 Deploy public/.well-known/assetlinks.json with release + debug
+                 signing certificate SHA-256 fingerprints. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="zoneco.org" android:pathPrefix="/payment/callback" />
+                <data android:scheme="https" android:host="zoneco.org" android:pathPrefix="/payment/app-return" />
                 <data android:scheme="https" android:host="www.zoneco.org" android:pathPrefix="/payment/callback" />
+                <data android:scheme="https" android:host="www.zoneco.org" android:pathPrefix="/payment/app-return" />
             </intent-filter>
 
         </activity>

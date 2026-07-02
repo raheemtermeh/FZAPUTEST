@@ -22,6 +22,7 @@ import MapPage from "./pages/MapPage";
 import SupportPage from "./pages/SupportPage";
 import WalletPage from "./pages/WalletPage";
 import PaymentCallbackPage from "./pages/PaymentCallbackPage";
+import PaymentAppReturnPage from "./pages/PaymentAppReturnPage";
 import RootProvider from "./ui/RootProvider";
 import { LanguageProvider } from "./contexts/LanguageContext";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -95,11 +96,10 @@ function useAndroidBackButton(router: AppRouter) {
 
 /**
  * Routes incoming deep links into the in-app router. Payment gateways return the
- * user to `https://zoneco.org/payment/callback?...` (or the
- * `com.zoneco.funzone://payment/callback?...` custom scheme); the Android
- * intent filters bring the app to the foreground and Capacitor emits an
- * `appUrlOpen` event. Without this listener the WebView never reacts to that
- * event, so the user would be stranded on whatever screen the app last showed.
+ * user to `https://zoneco.org/payment/app-return?...` (Android bridge),
+ * `https://zoneco.org/payment/callback?...` (verified App Link), or
+ * `com.zoneco.funzone://payment/callback?...` (custom scheme). Android intent
+ * filters bring the app to the foreground and Capacitor emits `appUrlOpen`.
  */
 function useDeepLinkRouting(router: AppRouter) {
   useEffect(() => {
@@ -115,23 +115,40 @@ function useDeepLinkRouting(router: AppRouter) {
     let removeListener: (() => void) | undefined;
     let cancelled = false;
 
-    Promise.all([import("@capacitor/app"), import("./utils/payment")])
-      .then(([{ App }, { parsePaymentReturnUrl, closePaymentGateway }]) => {
-        if (cancelled) {
-          return;
-        }
-
-        const handlePromise = App.addListener("appUrlOpen", (event) => {
-          const target = parsePaymentReturnUrl(event.url);
+    const navigatePaymentReturn = (rawUrl: string) => {
+      import("./utils/payment")
+        .then(({ parsePaymentReturnUrl, closePaymentGateway }) => {
+          const target = parsePaymentReturnUrl(rawUrl);
           if (!target) {
             return;
           }
 
-          // Dismiss the in-app payment browser, then route to the deep-linked
-          // page (e.g. /payment/callback) inside the WebView.
           closePaymentGateway().finally(() => {
             router.navigate(target);
           });
+        })
+        .catch((err) => {
+          console.warn("Failed to handle payment deep link:", err);
+        });
+    };
+
+    Promise.all([import("@capacitor/app"), import("./utils/payment")])
+      .then(([{ App }]) => {
+        if (cancelled) {
+          return;
+        }
+
+        // Cold start: app launched directly from a payment deep link.
+        App.getLaunchUrl()
+          .then((launch) => {
+            if (launch?.url) {
+              navigatePaymentReturn(launch.url);
+            }
+          })
+          .catch(() => {});
+
+        const handlePromise = App.addListener("appUrlOpen", (event) => {
+          navigatePaymentReturn(event.url);
         });
 
         removeListener = () => {
@@ -236,6 +253,11 @@ function AppWithProviders() {
           {
             path: "payment/callback",
             element: <PaymentCallbackPage />,
+            errorElement: <ErrorBoundary />,
+          },
+          {
+            path: "payment/app-return",
+            element: <PaymentAppReturnPage />,
             errorElement: <ErrorBoundary />,
           },
           // Catch-all route for unmatched paths

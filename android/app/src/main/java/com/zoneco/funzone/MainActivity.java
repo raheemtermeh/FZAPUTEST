@@ -55,7 +55,10 @@ public class MainActivity extends BridgeActivity {
             final Insets cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout());
             final float density = view.getResources().getDisplayMetrics().density;
 
-            final float top = Math.max(bars.top, cutout.top) / density;
+            // Top spacing should follow true safe-area cutouts only. On many
+            // non-notch Android devices, bars.top reflects status-bar height,
+            // which can over-space the web header when applied as safe-area.
+            final float top = cutout.top / density;
             final float right = Math.max(bars.right, cutout.right) / density;
             final float bottom = Math.max(bars.bottom, cutout.bottom) / density;
             final float left = Math.max(bars.left, cutout.left) / density;
