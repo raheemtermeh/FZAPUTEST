@@ -52,9 +52,13 @@ export default function VenueDetailPage() {
         // Set all data from single response
         setVenueData(batchResponse.social_hub)
         setVenueEvents(batchResponse.events)
-        dispatch({ type: 'set_events', events: batchResponse.events })
-        dispatch({ type: 'set_comments', comments: batchResponse.comments })
-        dispatch({ type: 'set_ratings', ratings: batchResponse.ratings })
+        dispatch({
+          type: 'set_venue_related',
+          socialHubId: id,
+          comments: batchResponse.comments,
+          ratings: batchResponse.ratings,
+        })
+        dispatch({ type: 'update_social_hub', socialHub: batchResponse.social_hub })
         
       } catch (err) {
         console.error('Failed to fetch venue data:', err)
@@ -71,7 +75,7 @@ export default function VenueDetailPage() {
     }
     
     fetchVenueData()
-  }, [id, dispatch, state.socialHubs])
+  }, [id, dispatch])
   
   // Reset photos section index when switching to photos tab
   useEffect(() => {
@@ -80,7 +84,15 @@ export default function VenueDetailPage() {
     }
   }, [activeTab])
   
-  const hub = venueData || state.socialHubs.find(h => h.id === id)
+  const hubFromStore = state.socialHubs.find(h => h.id === id)
+  const baseHub = venueData || hubFromStore
+  const hub = baseHub && hubFromStore
+    ? {
+        ...baseHub,
+        average_rating: hubFromStore.average_rating ?? baseHub.average_rating,
+        events_count: hubFromStore.events_count ?? baseHub.events_count,
+      }
+    : baseHub
   const hubEvents = venueEvents.length > 0 ? venueEvents : state.events.filter(e => e.social_hub?.id === id)
   const isFavorite = state.favorites.includes(id || '')
   

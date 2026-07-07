@@ -10,6 +10,7 @@ import { formatEventDate } from '../utils/solarHijriCalendar'
 import { handleImageErrorWithRetry, getDefaultVenueImage } from '../utils/imageRetry'
 import { getEventImageUrl, handleEventImageError } from '../utils/eventImageUtils'
 import { useState, useEffect, useRef } from 'react'
+import { apiService } from '../services/api'
 import { apiClient } from '../services/apiClient'
 
 // Helper function to format time range in 24-hour format
@@ -438,32 +439,52 @@ export default function EventDetailsPage() {
 
   // Fetch event data from API
   useEffect(() => {
+    if (!id) return
+
+    const existingEvent = state.events.find(x => x.id === id) || events.find(x => x.id === id)
+    if (existingEvent) {
+      setEventData(existingEvent as unknown as EventData)
+      setLoading(false)
+    }
+
+    let cancelled = false
+
     const fetchEventData = async () => {
-      if (!id) return
-      
       try {
-        setLoading(true)
+        if (!existingEvent) {
+          setLoading(true)
+        }
         setError(null)
-        
-        // Try to get from API first
-        const data = await apiClient.get(`events/${id}/`) as EventData
-        setEventData(data)
+
+        const data = await apiService.events.get(id) as EventData
+        if (!cancelled) {
+          setEventData(data)
+        }
       } catch (err) {
         console.error('Failed to fetch event data:', err)
-        setError('Failed to load event data')
-        
-        // Fallback to existing data
-        const fallbackEvent = state.events.find(x => x.id === id) || events.find(x => x.id === id)
-        if (fallbackEvent) {
-          setEventData(fallbackEvent as unknown as EventData)
+        if (!cancelled) {
+          setError('Failed to load event data')
+
+          if (!existingEvent) {
+            const fallbackEvent = state.events.find(x => x.id === id) || events.find(x => x.id === id)
+            if (fallbackEvent) {
+              setEventData(fallbackEvent as unknown as EventData)
+            }
+          }
         }
       } finally {
-        setLoading(false)
+        if (!cancelled) {
+          setLoading(false)
+        }
       }
     }
-    
+
     fetchEventData()
-  }, [id, state.events])
+
+    return () => {
+      cancelled = true
+    }
+  }, [id])
   
   if (loading) {
     return (
