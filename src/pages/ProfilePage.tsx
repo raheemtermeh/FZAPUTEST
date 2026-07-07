@@ -121,9 +121,10 @@ export default function ProfilePage() {
         const accessToken = localStorage.getItem('access_token')
         if (!accessToken) return
 
-        const data = await apiClient.get(`reservations/?customer_id=${state.auth.user.id}`)
-          console.log('Loaded reservations:', data)
+        const data = await apiService.reservations.list({ customer_id: state.auth.user.id })
+        if (data?.results) {
           dispatch({ type: 'set_reservations', reservations: data.results })
+        }
       } catch (error) {
         console.error('Failed to load user reservations:', error)
         console.error('Error details:', error)
