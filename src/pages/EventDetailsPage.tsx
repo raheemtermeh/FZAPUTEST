@@ -12,6 +12,7 @@ import { getEventImageUrl, handleEventImageError } from '../utils/eventImageUtil
 import { useState, useEffect, useRef } from 'react'
 import { apiService } from '../services/api'
 import { apiClient } from '../services/apiClient'
+import { openPaymentGateway, getPaymentRequestMetadata } from '../utils/payment'
 
 // Helper function to format time range in 24-hour format
 function formatTimeRangeHelper(startTime: string, endTime: string, language: Language): string {
@@ -360,7 +361,7 @@ export default function EventDetailsPage() {
           eventId: eventData.id,
         }))
 
-        window.location.href = newReservation.payment_url
+        await openPaymentGateway(newReservation.payment_url)
         return
       }
       
@@ -484,6 +485,8 @@ export default function EventDetailsPage() {
     return () => {
       cancelled = true
     }
+    // Only refetch when the event id changes; depending on state.events would
+    // re-issue this request every time the global catalog updates.
   }, [id])
   
   if (loading) {
@@ -931,8 +934,11 @@ export default function EventDetailsPage() {
       )}
 
       {/* Action Button */}
-      <div className="h-20 sm:h-24 md:h-28"/>
-      <div className="fixed bottom-24 sm:bottom-28 md:bottom-32 left-0 right-0 z-30">
+      <div style={{ height: 'calc(var(--app-footer-height, 0px) + 7rem)' }} />
+      <div
+        className="fixed left-0 right-0 z-30"
+        style={{ bottom: 'calc(var(--app-footer-height, 0px) + 0.5rem)' }}
+      >
         <div className="max-w-xs sm:max-w-sm md:max-w-md lg:max-w-2xl xl:max-w-4xl 2xl:max-w-6xl mx-auto px-3 sm:px-4 md:px-6">
           <div className="flex items-center gap-3">
             {/* People Counter */}

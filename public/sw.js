@@ -9,7 +9,17 @@ const CACHE_NAME = 'funzone-cache-{{BUILD_TIME}}';
 const OFFLINE_URLS = ['./', 'index.html'];
 const IS_DEV = CACHE_NAME.includes('{');
 
-if (IS_DEV) {
+// Inside the Capacitor native WebView the web assets are bundled in the APK and
+// served from localhost (Android) / capacitor: (iOS). A cache-first worker here
+// only serves stale content and hides new builds, so we treat it like dev and
+// self-destruct. On a real web host (production) the PWA caching behaviour is kept.
+const IS_NATIVE_WEBVIEW =
+  self.location.protocol === 'capacitor:' ||
+  self.location.hostname === 'localhost';
+
+const SELF_DESTRUCT = IS_DEV || IS_NATIVE_WEBVIEW;
+
+if (SELF_DESTRUCT) {
   self.addEventListener('install', () => {
     self.skipWaiting();
   });
@@ -32,9 +42,10 @@ if (IS_DEV) {
       })()
     );
   });
-  // No fetch handler in development: everything goes straight to the network.
+  // No fetch handler here: every request goes straight to the network / the
+  // freshly bundled native assets.
 } else {
-  // ---- Production: cache-first with per-build cache busting ----
+  // ---- Production web: cache-first with per-build cache busting ----
   self.addEventListener('install', (event) => {
     console.log(`[SW] Installing ${CACHE_NAME}`);
     event.waitUntil(
@@ -65,6 +76,26 @@ if (IS_DEV) {
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
     if (url.pathname.includes('sw.js')) return;
 
+    // Don't cache images - always fetch fresh from network. This prevents stale
+    // image caching issues (the same reason images are bypassed in Capacitor).
+    const isImage = request.headers.get('Accept')?.includes('image') ||
+                    url.pathname.match(/\.(jpg|jpeg|png|gif|webp|svg|bmp|ico)(\?.*)?$/i);
+
+    if (isImage) {
+      event.respondWith(
+        fetch(request, {
+          cache: 'no-cache',
+          headers: {
+            ...request.headers,
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'Pragma': 'no-cache',
+            'Expires': '0'
+          }
+        }).catch(() => caches.match(request))
+      );
+      return;
+    }
+
     event.respondWith(
       caches.match(request).then((cachedResponse) => {
         if (cachedResponse) return cachedResponse;
@@ -83,7 +114,9 @@ if (IS_DEV) {
             caches
               .open(CACHE_NAME)
               .then((cache) => cache.put(request, responseToCache))
-              .catch(() => {});
+              .catch(() => {
+                // Ignore cache put failures; serve the network response
+              });
 
             return networkResponse;
           })
@@ -91,4 +124,30 @@ if (IS_DEV) {
       })
     );
   });
+
+  // Handle cache clearing messages (used to flush stale images at runtime)
+  self.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'CLEAR_IMAGE_CACHE') {
+      event.waitUntil(
+        caches.keys().then((cacheNames) =>
+          Promise.all(
+            cacheNames.map((cacheName) => {
+              return caches.open(cacheName).then((cache) => {
+                return cache.keys().then((keys) => {
+                  return Promise.all(
+                    keys
+                      .filter((request) => {
+                        const u = new URL(request.url)
+                        return u.pathname.match(/\.(jpg|jpeg|png|gif|webp|svg|bmp|ico)(\?.*)?$/i)
+                      })
+                      .map((request) => cache.delete(request))
+                  )
+                })
+              })
+            })
+          )
+        )
+      )
+    }
+  })
 }

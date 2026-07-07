@@ -15,6 +15,7 @@ import { apiClient } from '../services/apiClient'
 import { apiService } from '../services/api'
 import { isTicketSalesClosed, shouldShowEventAsCompleted, shouldShowEventAsCancelled, getCorrectEventStatus, isEventCompleted, isEventCancelled } from '../utils/eventStatusUpdater'
 import { getAvatarUrl } from '../utils/avatarUtils'
+import { normalizeImageUrl } from '../utils/capacitorImageUtils'
 
 export default function ProfilePage() {
   const { state, dispatch } = useStore()
@@ -995,7 +996,7 @@ export default function ProfilePage() {
                             <div className="w-full sm:w-16 sm:h-16 md:w-20 md:h-20 rounded-lg bg-slate-800 flex-shrink-0 overflow-hidden mx-auto sm:mx-0">
                               {reservation.event.image_url ? (
                                 <img
-                                  src={reservation.event.image_url}
+                                  src={normalizeImageUrl(reservation.event.image_url)}
                                   alt={reservation.event.name}
                                   className="w-full h-32 sm:h-full object-cover"
                                 />
@@ -1065,7 +1066,7 @@ export default function ProfilePage() {
                             <div className="w-full sm:w-16 sm:h-16 md:w-20 md:h-20 rounded-lg bg-slate-800 flex-shrink-0 overflow-hidden mx-auto sm:mx-0">
                               {reservation.event.image_url ? (
                                 <img
-                                  src={reservation.event.image_url}
+                                  src={normalizeImageUrl(reservation.event.image_url)}
                                   alt={reservation.event.name}
                                   className="w-full h-32 sm:h-full object-cover"
                                 />
@@ -1154,7 +1155,7 @@ export default function ProfilePage() {
                             <div className="w-full sm:w-16 sm:h-16 md:w-20 md:h-20 rounded-lg bg-slate-800 flex-shrink-0 overflow-hidden mx-auto sm:mx-0">
                               {reservation.event.image_url ? (
                                 <img
-                                  src={reservation.event.image_url}
+                                  src={normalizeImageUrl(reservation.event.image_url)}
                                   alt={reservation.event.name}
                                   className="w-full h-32 sm:h-full object-cover"
                                 />

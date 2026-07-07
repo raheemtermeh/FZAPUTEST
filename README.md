@@ -49,13 +49,15 @@ funzone-frontend-customer/
    npm install
    ```
 
-2. **Set up environment variables**:
-   Create a `.env` file:
+2. **Set up environment variables** (optional for local development):
+   Create a `.env` file if you need to override defaults:
    ```env
-   VITE_API_BASE_URL=http://localhost:8000/api
-   VITE_FRONTEND_URL=http://localhost:5174
+   VITE_API_BASE_URL=https://api.zoneco.org/api
+   VITE_FRONTEND_URL=https://zoneco.org
    VITE_DEV_PORT=5174
    ```
+   
+   **Note**: The default API URL is `https://api.zoneco.org/api` for production use.
 
 3. **Start development server**:
    ```bash
@@ -78,8 +80,8 @@ docker run -p 80:80 funzone-frontend-customer
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `VITE_API_BASE_URL` | Backend API URL | `http://localhost:8000/api` |
-| `VITE_FRONTEND_URL` | Frontend URL | `http://localhost:5174` |
+| `VITE_API_BASE_URL` | Backend API URL | `https://api.zoneco.org/api` |
+| `VITE_FRONTEND_URL` | Frontend URL | `https://zoneco.org` |
 | `VITE_DEV_PORT` | Development port | `5174` |
 
 ## 📚 Available Scripts

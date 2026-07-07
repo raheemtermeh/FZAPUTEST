@@ -5,6 +5,7 @@ import { useLanguage } from '../contexts/LanguageContext'
 import { formatPersianNumber, formatNumber } from '../utils/persianNumbers'
 import { toggleFavoriteWithBackend } from '../utils/favoriteUtils'
 import { handleImageErrorWithRetry, getDefaultVenueImage } from '../utils/imageRetry'
+import { normalizeImageUrl } from '../utils/capacitorImageUtils'
 import { isTicketSalesClosed, isEventSoldOut } from '../utils/eventStatusUpdater'
 import Icon from './Icon'
 import SignInPopup from './SignInPopup'
@@ -81,7 +82,7 @@ export default function SocialHubCard({ hub, variant = 'default' }: SocialHubCar
         <div className="flex gap-3 sm:gap-4">
           <div className="relative flex-shrink-0">
             <img 
-              src={hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id)} 
+              src={normalizeImageUrl(hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id))} 
               className="w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 lg:w-32 lg:h-32 object-cover rounded-lg transition-transform duration-200 group-hover:scale-105" 
               alt={hub.name}
               data-original-src={hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id)}
@@ -150,7 +151,7 @@ export default function SocialHubCard({ hub, variant = 'default' }: SocialHubCar
       <div className="relative">
       <div className="w-full aspect-[16/9] overflow-hidden rounded-t-xl">
         <img 
-          src={hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id)} 
+          src={normalizeImageUrl(hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id))} 
           className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105" 
           alt={hub.name}
           data-original-src={hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id)}
@@ -232,7 +233,7 @@ export default function SocialHubCard({ hub, variant = 'default' }: SocialHubCar
       <div className="relative">
         <div className="w-full h-40 sm:h-48 overflow-hidden rounded-t-xl">
           <img 
-            src={hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id)} 
+            src={normalizeImageUrl(hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id))} 
             className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105" 
             alt={hub.name}
             data-original-src={hub.image_url || hub.gallery_images?.[0] || getDefaultVenueImage(hub.id)}

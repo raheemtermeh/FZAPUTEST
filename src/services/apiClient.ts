@@ -1,5 +1,6 @@
 // Centralized API client for all API requests
 import { API_CONFIG } from '../config/api'
+import { getClientPlatform } from '../utils/platform'
 import { cacheService } from './cacheService'
 
 interface CacheOptions {
@@ -24,7 +25,9 @@ class ApiClient {
   private getUrl(endpoint: string): string {
     // Remove leading slash if present to avoid double slashes
     const cleanEndpoint = endpoint.startsWith('/') ? endpoint.slice(1) : endpoint
-    return `${this.baseURL}/${cleanEndpoint}`
+    const url = `${this.baseURL}/${cleanEndpoint}`
+    console.log(`[API Client] Constructed URL: ${url}`)
+    return url
   }
 
   /**
@@ -52,6 +55,91 @@ class ApiClient {
   private getAuthHeaders(): Record<string, string> {
     const token = localStorage.getItem('access_token')
     return token ? { 'Authorization': `Bearer ${token}` } : {}
+  }
+
+  /**
+   * Platform headers so the backend can choose independent return URLs for
+   * web vs Android APK payment flows.
+   */
+  private getPlatformHeaders(): Record<string, string> {
+    if (typeof window === 'undefined') {
+      return {}
+    }
+    return { 'X-Client-Platform': getClientPlatform() }
+  }
+
+  private getRequestHeaders(): Record<string, string> {
+    return {
+      'Content-Type': 'application/json',
+      ...this.getAuthHeaders(),
+      ...this.getPlatformHeaders(),
+    }
+  }
+
+  /**
+   * Check if response is JSON
+   */
+  private isJsonResponse(response: Response): boolean {
+    const contentType = response.headers.get('content-type')
+    return contentType?.includes('application/json') ?? false
+  }
+
+  /**
+   * Safely parse JSON response, handling HTML error pages
+   */
+  private async safeJsonParse<T>(response: Response, allowEmpty: boolean = false): Promise<T> {
+    const isJson = this.isJsonResponse(response)
+    const text = await response.text()
+    const trimmedText = text.trim()
+    
+    // If response is empty
+    if (!trimmedText) {
+      if (allowEmpty) {
+        return {} as T
+      }
+      throw new Error(`Empty response from server. Status: ${response.status}`)
+    }
+    
+    // Check if it's HTML - more robust detection
+    const isHtml = trimmedText.startsWith('<!DOCTYPE') || 
+                   trimmedText.startsWith('<!doctype') ||
+                   trimmedText.startsWith('<html') || 
+                   trimmedText.startsWith('<HTML') ||
+                   trimmedText.startsWith('<!') ||
+                   trimmedText.toLowerCase().includes('<!doctype') ||
+                   (trimmedText.startsWith('<') && trimmedText.includes('<html'))
+    
+    if (isHtml) {
+      // Try to extract status code from HTML if possible
+      const statusMatch = trimmedText.match(/<title>.*?(\d{3}).*?<\/title>/i) || 
+                         trimmedText.match(/Status.*?(\d{3})/i)
+      const statusCode = statusMatch ? statusMatch[1] : response.status
+      
+      // Log the first 500 chars for debugging
+      console.error('Server returned HTML instead of JSON:', {
+        url: response.url,
+        status: response.status,
+        contentType: response.headers.get('content-type'),
+        htmlPreview: trimmedText.substring(0, 500)
+      })
+      
+      throw new Error(`Server returned HTML instead of JSON (Status: ${statusCode}). This usually means the endpoint doesn't exist or there's a server error. URL: ${response.url || 'unknown'}`)
+    }
+    
+    // If content-type says it's not JSON but it's not HTML, check if it looks like JSON
+    if (!isJson && !trimmedText.startsWith('{') && !trimmedText.startsWith('[')) {
+      throw new Error(`Response is not JSON. Content-Type: ${response.headers.get('content-type')}, Status: ${response.status}, URL: ${response.url || 'unknown'}`)
+    }
+    
+    try {
+      return JSON.parse(text) as T
+    } catch (e) {
+      // If JSON parsing fails and we didn't catch it as HTML, provide better error
+      if (trimmedText.startsWith('<')) {
+        throw new Error(`Server returned HTML instead of JSON (Status: ${response.status}). URL: ${response.url || 'unknown'}`)
+      }
+      throw new Error(`Failed to parse response as JSON: ${trimmedText.substring(0, 200)}...`)
+    }
   }
 
   /**
@@ -85,31 +173,33 @@ class ApiClient {
       })
     }
     
-    console.log(`API GET request: ${url.toString()}`)
+    console.log(`[API Client] GET request: ${url.toString()}`)
 
     const response = await fetch(url.toString(), {
       method: 'GET',
       headers: {
-        'Content-Type': 'application/json',
-        ...this.getAuthHeaders(),
+        'Accept': 'application/json',
+        ...this.getRequestHeaders(),
       },
     })
+    
+    console.log(`[API Client] GET response status: ${response.status}, Content-Type: ${response.headers.get('content-type')}`)
 
     if (!response.ok) {
       let errorMessage = `HTTP error! status: ${response.status}`
       try {
-        const errorData = await response.json()
+        const errorData = await this.safeJsonParse<any>(response)
         errorMessage = errorData.detail || errorData.error || errorData.message || errorMessage
       } catch (e) {
-        // If response is not JSON, use status text
-        errorMessage = response.statusText || errorMessage
+        // If response is not JSON, use the error message from safeJsonParse
+        errorMessage = e instanceof Error ? e.message : (response.statusText || errorMessage)
       }
       throw new Error(errorMessage)
     }
 
     let data: T
     try {
-      data = await response.json()
+      data = await this.safeJsonParse<T>(response)
     } catch (e) {
       throw new Error(`Failed to parse response as JSON: ${e instanceof Error ? e.message : 'Unknown error'}`)
     }
@@ -133,10 +223,7 @@ class ApiClient {
   async post<T>(endpoint: string, data?: any, invalidateCache?: string[]): Promise<T> {
     const response = await fetch(this.getUrl(endpoint), {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...this.getAuthHeaders(),
-      },
+      headers: this.getRequestHeaders(),
       body: data ? JSON.stringify(data) : undefined,
     })
 
@@ -144,7 +231,7 @@ class ApiClient {
       let errorMessage = `HTTP error! status: ${response.status}`
       let errorData: any = null
       try {
-        errorData = await response.json()
+        errorData = await this.safeJsonParse<any>(response)
         // Handle different error response formats
         if (errorData.detail) {
           errorMessage = errorData.detail
@@ -169,7 +256,7 @@ class ApiClient {
           }
         }
       } catch (e) {
-        errorMessage = response.statusText || errorMessage
+        errorMessage = e instanceof Error ? e.message : (response.statusText || errorMessage)
       }
       
       // Create error with full details
@@ -181,7 +268,7 @@ class ApiClient {
 
     let result: T
     try {
-      result = await response.json()
+      result = await this.safeJsonParse<T>(response)
     } catch (e) {
       throw new Error(`Failed to parse response as JSON: ${e instanceof Error ? e.message : 'Unknown error'}`)
     }
@@ -203,27 +290,24 @@ class ApiClient {
   async put<T>(endpoint: string, data?: any, invalidateCache?: string[]): Promise<T> {
     const response = await fetch(this.getUrl(endpoint), {
       method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        ...this.getAuthHeaders(),
-      },
+      headers: this.getRequestHeaders(),
       body: data ? JSON.stringify(data) : undefined,
     })
 
     if (!response.ok) {
       let errorMessage = `HTTP error! status: ${response.status}`
       try {
-        const errorData = await response.json()
+        const errorData = await this.safeJsonParse<any>(response)
         errorMessage = errorData.detail || errorData.error || errorData.message || errorMessage
       } catch (e) {
-        errorMessage = response.statusText || errorMessage
+        errorMessage = e instanceof Error ? e.message : (response.statusText || errorMessage)
       }
       throw new Error(errorMessage)
     }
 
     let result: T
     try {
-      result = await response.json()
+      result = await this.safeJsonParse<T>(response)
     } catch (e) {
       throw new Error(`Failed to parse response as JSON: ${e instanceof Error ? e.message : 'Unknown error'}`)
     }
@@ -244,27 +328,24 @@ class ApiClient {
   async patch<T>(endpoint: string, data?: any, invalidateCache?: string[]): Promise<T> {
     const response = await fetch(this.getUrl(endpoint), {
       method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        ...this.getAuthHeaders(),
-      },
+      headers: this.getRequestHeaders(),
       body: data ? JSON.stringify(data) : undefined,
     })
 
     if (!response.ok) {
       let errorMessage = `HTTP error! status: ${response.status}`
       try {
-        const errorData = await response.json()
+        const errorData = await this.safeJsonParse<any>(response)
         errorMessage = errorData.detail || errorData.error || errorData.message || errorMessage
       } catch (e) {
-        errorMessage = response.statusText || errorMessage
+        errorMessage = e instanceof Error ? e.message : (response.statusText || errorMessage)
       }
       throw new Error(errorMessage)
     }
 
     let result: T
     try {
-      result = await response.json()
+      result = await this.safeJsonParse<T>(response)
     } catch (e) {
       throw new Error(`Failed to parse response as JSON: ${e instanceof Error ? e.message : 'Unknown error'}`)
     }
@@ -285,10 +366,7 @@ class ApiClient {
   async delete<T>(endpoint: string, invalidateCache?: string[]): Promise<T> {
     const response = await fetch(this.getUrl(endpoint), {
       method: 'DELETE',
-      headers: {
-        'Content-Type': 'application/json',
-        ...this.getAuthHeaders(),
-      },
+      headers: this.getRequestHeaders(),
     })
 
     if (!response.ok) {
@@ -303,16 +381,11 @@ class ApiClient {
     }
 
     // DELETE requests might not return JSON
-    const text = await response.text()
     let result: T
-    if (text) {
     try {
-        result = JSON.parse(text)
-    } catch {
-        // If it's not valid JSON, return empty object or text
-        result = (text.trim() ? text : {}) as T
-      }
-    } else {
+      result = await this.safeJsonParse<T>(response, true)
+    } catch (e) {
+      // For DELETE, if parsing fails, return empty object
       result = {} as T
     }
     

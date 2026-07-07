@@ -1,11 +1,11 @@
 // Configuration for API integration
 // Read from environment variables with fallback defaults
 const getApiBaseUrl = () => {
-  return import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://localhost:8000/api'
+  return import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'https://api.zoneco.org/api'
 }
 
 const getFrontendUrl = () => {
-  return import.meta.env.VITE_FRONTEND_URL || 'http://localhost:5174'
+  return import.meta.env.VITE_FRONTEND_URL || 'https://zoneco.org'
 }
 
 export const API_CONFIG = {

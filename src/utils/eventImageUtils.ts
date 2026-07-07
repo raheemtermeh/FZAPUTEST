@@ -1,6 +1,7 @@
 /**
  * Utility functions for event images
  */
+import { normalizeImageUrl } from './capacitorImageUtils'
 
 /**
  * Get the default static image path for an event category
@@ -46,8 +47,8 @@ export function getEventImageUrl(imageUrl: string | null | undefined, categoryNa
     return getDefaultEventImage(categoryName)
   }
 
-  // Return the provided URL
-  return imageUrl
+  // Normalize URL with cache-busting for Capacitor
+  return normalizeImageUrl(imageUrl)
 }
 
 /**

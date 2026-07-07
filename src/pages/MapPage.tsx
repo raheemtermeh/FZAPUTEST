@@ -1,203 +1,219 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLanguage } from '../contexts/LanguageContext'
-import { SocialHub } from '../services/api'
 import { useSocialHubsMap } from '../hooks/useSocialHubsMap'
 import { useStore } from '../state/apiStore'
 import MapComponent from '../components/MapComponent'
 import Icon from '../components/Icon'
 import BackButton from '../components/BackButton'
-import { formatPersianNumber } from '../utils/persianNumbers'
+import {
+  getCurrentPosition,
+  checkLocationPermission,
+  requestLocationPermission,
+  isGeolocationSupported,
+  isLocationServicesEnabled,
+  openLocationSettings,
+  canOpenLocationSettings,
+  PERMISSION_DENIED,
+  type LocationPermissionState,
+} from '../utils/geolocation'
 
 interface MapPageProps {
   className?: string
 }
 
+const TEHRAN: [number, number] = [35.6892, 51.389]
+const DEFAULT_ZOOM = 13
+const USER_ZOOM = 15
+
 export default function MapPage({ className = '' }: MapPageProps) {
-  const { t, isRTL } = useLanguage()
+  const { t } = useLanguage()
   const navigate = useNavigate()
   const { state } = useStore()
-  
+
   const { socialHubs, loading, error, refetch } = useSocialHubsMap()
   const [userLocation, setUserLocation] = useState<[number, number] | null>(null)
-  const [mapCenter, setMapCenter] = useState<[number, number]>([35.6892, 51.3890]) // Default to Tehran
-  const [mapZoom, setMapZoom] = useState(13)
+  const [mapCenter, setMapCenter] = useState<[number, number]>(TEHRAN)
+  const [mapZoom, setMapZoom] = useState(DEFAULT_ZOOM)
   const [isClient, setIsClient] = useState(false)
-  const [showLocationPrompt, setShowLocationPrompt] = useState(false)
-  const [locationPermission, setLocationPermission] = useState<'prompt' | 'granted' | 'denied' | 'unsupported'>('prompt')
+  const [locationPermission, setLocationPermission] = useState<LocationPermissionState>('prompt')
   const [isRequestingLocation, setIsRequestingLocation] = useState(false)
+  const [showGpsDialog, setShowGpsDialog] = useState(false)
 
-  // Ensure component only renders on client side
+  // Only re-run the flow on app resume after the user explicitly chose to open
+  // Location Settings, so unrelated tab switches don't trigger checks.
+  const awaitingSettingsReturnRef = useRef(false)
+  const isMountedRef = useRef(true)
+
   useEffect(() => {
     setIsClient(true)
   }, [])
 
-  // Function to request user location
-  const requestUserLocation = useCallback(() => {
-    if (!navigator.geolocation) {
-      console.warn('Geolocation is not supported by this browser')
+  useEffect(() => {
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
+    }
+  }, [])
+
+  const resetToDefaultView = useCallback(() => {
+    setUserLocation(null)
+    setMapCenter(TEHRAN)
+    setMapZoom(DEFAULT_ZOOM)
+  }, [])
+
+  // Retrieve the current location, animate the camera to it and update the marker.
+  const retrieveAndCenter = useCallback(async () => {
+    setIsRequestingLocation(true)
+    try {
+      const { latitude, longitude } = await getCurrentPosition({
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0,
+      })
+      if (!isMountedRef.current) return
+
+      const position: [number, number] = [latitude, longitude]
+      setUserLocation(position)
+      setMapCenter(position)
+      setMapZoom(USER_ZOOM)
+    } catch (err: any) {
+      if (!isMountedRef.current) return
+
+      if (err?.code === PERMISSION_DENIED) {
+        setLocationPermission('denied')
+        return
+      }
+
+      // Position unavailable / timeout. This commonly means GPS was turned off
+      // after the permission was granted – surface the enable-location dialog.
+      const enabled = await isLocationServicesEnabled()
+      if (isMountedRef.current && !enabled) {
+        setShowGpsDialog(true)
+      }
+    } finally {
+      if (isMountedRef.current) setIsRequestingLocation(false)
+    }
+  }, [])
+
+  // Full location flow: permission -> GPS services -> retrieve + center.
+  const runLocationFlow = useCallback(async () => {
+    if (!isGeolocationSupported()) {
+      setLocationPermission('unsupported')
+      resetToDefaultView()
       return
     }
 
-    setIsRequestingLocation(true)
-    setShowLocationPrompt(false)
+    // 1. Check permission.
+    let permission = await checkLocationPermission()
 
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const { latitude, longitude } = position.coords
-        const userPos: [number, number] = [latitude, longitude]
-        setUserLocation(userPos)
-        setMapCenter(userPos)
-        setMapZoom(15)
-        setLocationPermission('granted')
-        setIsRequestingLocation(false)
-        console.log('User location obtained:', userPos)
-      },
-      (error) => {
-        console.warn('Geolocation error:', error)
-        setIsRequestingLocation(false)
-        
-        if (error.code === error.PERMISSION_DENIED) {
-          setLocationPermission('denied')
-        } else {
-          // Other error (timeout, position unavailable)
-          // Keep default Tehran coordinates
-          setMapCenter([35.6892, 51.3890])
-          setMapZoom(13)
-        }
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 15000,
-        maximumAge: 0
+    // 2. Request it if not granted; stop with a message when denied.
+    if (permission !== 'granted') {
+      permission = await requestLocationPermission()
+      if (!isMountedRef.current) return
+
+      if (permission !== 'granted') {
+        setLocationPermission(permission === 'unsupported' ? 'unsupported' : 'denied')
+        resetToDefaultView()
+        return
       }
-    )
-  }, [])
+    }
 
-  // Check location permission status on mount
+    if (!isMountedRef.current) return
+    setLocationPermission('granted')
+
+    // 3. Permission granted – check whether device location services are on.
+    const enabled = await isLocationServicesEnabled()
+    if (!isMountedRef.current) return
+
+    // 4. GPS disabled – prompt the user to enable it.
+    if (!enabled) {
+      setShowGpsDialog(true)
+      return
+    }
+
+    setShowGpsDialog(false)
+
+    // 5/6. Retrieve the latest position and animate the camera to it.
+    await retrieveAndCenter()
+  }, [resetToDefaultView, retrieveAndCenter])
+
+  // Run the flow once the component is mounted on the client.
+  useEffect(() => {
+    if (!isClient) return
+    runLocationFlow()
+  }, [isClient, runLocationFlow])
+
+  // Re-check automatically when the user returns from Location Settings.
   useEffect(() => {
     if (!isClient) return
 
-    if (!navigator.geolocation) {
-      setLocationPermission('unsupported')
-      // Ensure Tehran is set as default
-      setMapCenter([35.6892, 51.3890])
-      setMapZoom(13)
-      return
+    const handleVisibility = () => {
+      if (document.visibilityState !== 'visible') return
+      if (!awaitingSettingsReturnRef.current) return
+
+      awaitingSettingsReturnRef.current = false
+      runLocationFlow()
     }
 
-    // Check if permission was previously granted
-    navigator.permissions?.query({ name: 'geolocation' }).then((result) => {
-      if (result.state === 'granted') {
-        setLocationPermission('granted')
-        requestUserLocation()
-      } else if (result.state === 'denied') {
-        setLocationPermission('denied')
-        // Ensure Tehran is set as default when denied
-        setMapCenter([35.6892, 51.3890])
-        setMapZoom(13)
-      } else {
-        setLocationPermission('prompt')
-        // Show prompt after a short delay
-        setTimeout(() => {
-          setShowLocationPrompt(true)
-        }, 500)
-      }
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => document.removeEventListener('visibilitychange', handleVisibility)
+  }, [isClient, runLocationFlow])
 
-      // Listen for permission changes
-      result.addEventListener('change', () => {
-        if (result.state === 'granted') {
-          setLocationPermission('granted')
-          requestUserLocation()
-        } else if (result.state === 'denied') {
-          setLocationPermission('denied')
-        }
-      })
-    }).catch(() => {
-      // Permissions API not supported, show prompt
-      // But keep default Tehran until user responds
-      setLocationPermission('prompt')
-      setMapCenter([35.6892, 51.3890])
-      setMapZoom(13)
-      setTimeout(() => {
-        setShowLocationPrompt(true)
-      }, 500)
-    })
-  }, [isClient, requestUserLocation])
-
-  // Ensure default Tehran is set when location is denied or unsupported
+  // Center on the venues' average position while we don't have the user's location.
   useEffect(() => {
-    if (userLocation) return // Don't override user location
-    
-    // If location permission is denied or unsupported, ensure we're at Tehran
+    if (userLocation) return
+
     if (locationPermission === 'denied' || locationPermission === 'unsupported') {
-      setMapCenter([35.6892, 51.3890])
-      setMapZoom(13)
+      setMapCenter(TEHRAN)
+      setMapZoom(DEFAULT_ZOOM)
       return
     }
-    
-    // Only center on social hubs if we're still waiting for permission or if permission is granted but no user location yet
-    // But don't override if user explicitly denied
-    if (locationPermission === 'prompt' || (locationPermission === 'granted' && !userLocation)) {
-      console.log('Social hubs loaded:', socialHubs.length, socialHubs)
-      if (socialHubs.length > 0) {
-        const validHubs = socialHubs.filter(hub => hub.latitude && hub.longitude)
-        console.log('Valid hubs with coordinates:', validHubs.length, validHubs)
-        
-        if (validHubs.length > 0) {
-          const lats = validHubs.map(hub => hub.latitude!)
-          const lngs = validHubs.map(hub => hub.longitude!)
-          const avgLat = lats.reduce((sum, lat) => sum + lat, 0) / lats.length
-          const avgLng = lngs.reduce((sum, lng) => sum + lng, 0) / lngs.length
-          console.log('Setting map center to:', [avgLat, avgLng])
-          setMapCenter([avgLat, avgLng])
-        }
-      }
-    }
+
+    const validHubs = socialHubs.filter((hub) => hub.latitude && hub.longitude)
+    if (validHubs.length === 0) return
+
+    const avgLat = validHubs.reduce((sum, hub) => sum + hub.latitude!, 0) / validHubs.length
+    const avgLng = validHubs.reduce((sum, hub) => sum + hub.longitude!, 0) / validHubs.length
+    setMapCenter([avgLat, avgLng])
   }, [socialHubs, userLocation, locationPermission])
 
-  const handleLocationFound = useCallback((lat: number, lng: number) => {
-    setUserLocation([lat, lng])
-    setMapCenter([lat, lng])
-    setMapZoom(15)
-  }, [])
+  const handleViewDetails = useCallback(
+    (hubId: string) => {
+      navigate(`/venue/${hubId}`)
+    },
+    [navigate]
+  )
 
-
-  const handleViewDetails = useCallback((hubId: string) => {
-    navigate(`/venue/${hubId}`)
-  }, [navigate])
-
-  // Refresh event counts when venues are refetched
   const handleRefetch = useCallback(async () => {
     await refetch()
   }, [refetch])
 
-  const handleCenterOnUser = useCallback(() => {
-    if (userLocation) {
-      setMapCenter(userLocation)
-      setMapZoom(15)
-    } else {
-      // If permission was denied, show prompt again
-      if (locationPermission === 'denied') {
-        setShowLocationPrompt(true)
-        setLocationPermission('prompt')
-      } else {
-        // Request location
-        requestUserLocation()
+  // "My Location" always re-checks permission, re-checks GPS, retrieves the
+  // latest position and animates the camera back to the user.
+  const handleMyLocation = useCallback(() => {
+    runLocationFlow()
+  }, [runLocationFlow])
+
+  const handleEnableLocation = useCallback(async () => {
+    if (canOpenLocationSettings()) {
+      awaitingSettingsReturnRef.current = true
+      try {
+        await openLocationSettings()
+      } catch {
+        awaitingSettingsReturnRef.current = false
       }
+      return
     }
-  }, [userLocation, locationPermission, requestUserLocation])
 
-  const handleAllowLocation = useCallback(() => {
-    requestUserLocation()
-  }, [requestUserLocation])
+    // Web fallback: cannot open OS settings, so just re-run the flow.
+    setShowGpsDialog(false)
+    runLocationFlow()
+  }, [runLocationFlow])
 
-  const handleDenyLocation = useCallback(() => {
-    setShowLocationPrompt(false)
-    setLocationPermission('denied')
-    // Keep default Tehran coordinates
-    setMapCenter([35.6892, 51.3890])
-    setMapZoom(13)
+  const handleCancelGpsDialog = useCallback(() => {
+    awaitingSettingsReturnRef.current = false
+    setShowGpsDialog(false)
   }, [])
 
   if (!isClient) {
@@ -227,16 +243,21 @@ export default function MapPage({ className = '' }: MapPageProps) {
               </p>
             </div>
           </div>
-          
+
           <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
             <button
-              onClick={handleCenterOnUser}
-              className="p-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"
+              onClick={handleMyLocation}
+              disabled={isRequestingLocation}
+              className="p-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-lg transition-colors"
               title={t('common.currentLocation')}
             >
-              <Icon name="location" className="w-4 h-4 sm:w-5 sm:h-5" />
+              {isRequestingLocation ? (
+                <div className="w-4 h-4 sm:w-5 sm:h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+              ) : (
+                <Icon name="location" className="w-4 h-4 sm:w-5 sm:h-5" />
+              )}
             </button>
-            
+
             <button
               onClick={handleRefetch}
               className="p-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition-colors"
@@ -248,8 +269,8 @@ export default function MapPage({ className = '' }: MapPageProps) {
         </div>
       </div>
 
-      {/* Location Permission Prompt */}
-      {showLocationPrompt && locationPermission === 'prompt' && (
+      {/* Location Services (GPS) Off Dialog */}
+      {showGpsDialog && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
           <div className="bg-slate-800 rounded-lg p-6 max-w-sm w-full space-y-4 animate-scale-in border border-slate-700">
             <div className="text-center">
@@ -257,33 +278,25 @@ export default function MapPage({ className = '' }: MapPageProps) {
                 <Icon name="location" className="w-8 h-8 text-white" />
               </div>
               <h3 className="text-lg font-bold text-white mb-2">
-                {t('common.locationAccess') || 'Location Access'}
+                {t('common.locationServicesOff')}
               </h3>
               <p className="text-sm text-slate-400 leading-relaxed">
-                {t('common.locationAccessMessage') || 'We need your location to show nearby venues on the map. Your location will help us provide a better experience.'}
+                {t('common.locationServicesOffMessage')}
               </p>
             </div>
-            
+
             <div className="flex gap-3">
               <button
-                onClick={handleDenyLocation}
+                onClick={handleCancelGpsDialog}
                 className="flex-1 px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition-colors"
               >
-                {t('common.notNow') || 'Not Now'}
+                {t('common.cancel')}
               </button>
               <button
-                onClick={handleAllowLocation}
-                disabled={isRequestingLocation}
-                className="flex-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-800 disabled:opacity-50 text-white rounded-lg transition-colors flex items-center justify-center gap-2"
+                onClick={handleEnableLocation}
+                className="flex-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"
               >
-                {isRequestingLocation ? (
-                  <>
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                    <span>{t('common.requesting') || 'Requesting...'}</span>
-                  </>
-                ) : (
-                  <span>{t('common.allow') || 'Allow'}</span>
-                )}
+                {t('common.enableLocation')}
               </button>
             </div>
           </div>
@@ -295,10 +308,13 @@ export default function MapPage({ className = '' }: MapPageProps) {
         <div className="bg-yellow-500/20 border-b border-yellow-500/50 px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2 text-yellow-400 text-sm">
             <Icon name="warning" className="w-5 h-5" />
-            <span>{t('common.locationDenied') || 'Location access denied. Click the location button to try again.'}</span>
+            <span>
+              {t('common.locationDenied') ||
+                'Location access denied. Click the location button to try again.'}
+            </span>
           </div>
           <button
-            onClick={handleAllowLocation}
+            onClick={handleMyLocation}
             className="text-yellow-400 hover:text-yellow-300 text-sm underline"
           >
             {t('common.tryAgain') || 'Try Again'}
@@ -343,8 +359,6 @@ export default function MapPage({ className = '' }: MapPageProps) {
           </div>
         )}
       </div>
-
-
     </div>
   )
 }
