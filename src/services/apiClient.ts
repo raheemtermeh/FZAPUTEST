@@ -77,6 +77,17 @@ class ApiClient {
   }
 
   /**
+   * Keep GET headers CORS-safe to avoid unnecessary preflight on public reads.
+   * `Content-Type: application/json` and custom headers trigger OPTIONS.
+   */
+  private getGetRequestHeaders(): Record<string, string> {
+    return {
+      'Accept': 'application/json',
+      ...this.getAuthHeaders(),
+    }
+  }
+
+  /**
    * Check if response is JSON
    */
   private isJsonResponse(response: Response): boolean {
@@ -177,10 +188,7 @@ class ApiClient {
 
     const response = await fetch(url.toString(), {
       method: 'GET',
-      headers: {
-        'Accept': 'application/json',
-        ...this.getRequestHeaders(),
-      },
+      headers: this.getGetRequestHeaders(),
     })
     
     console.log(`[API Client] GET response status: ${response.status}, Content-Type: ${response.headers.get('content-type')}`)
