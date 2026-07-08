@@ -83,6 +83,8 @@ type Action =
   | { type: 'set_reservations'; reservations: Reservation[] }
   | { type: 'set_ratings'; ratings: Rating[] }
   | { type: 'set_comments'; comments: Comment[] }
+  | { type: 'set_venue_related'; socialHubId: string; comments: Comment[]; ratings: Rating[] }
+  | { type: 'update_social_hub'; socialHub: SocialHub }
   | { type: 'add_to_cart'; event: Event; numberOfPeople: number; status?: 'in_progress' | 'pending' }
   | { type: 'remove_from_cart'; cartItemId: string }
   | { type: 'update_cart_item_status'; cartItemId: string; status: 'in_progress' | 'confirmed' }
@@ -243,6 +245,33 @@ function reducer(state: State, action: Action): State {
       return { ...state, ratings: action.ratings }
     case 'set_comments':
       return { ...state, comments: action.comments }
+    case 'set_venue_related': {
+      const { socialHubId, comments, ratings } = action
+      const otherComments = state.comments.filter(comment => {
+        const hubId = typeof comment.social_hub === 'string'
+          ? comment.social_hub
+          : comment.social_hub?.id
+        return hubId !== socialHubId
+      })
+      const otherRatings = state.ratings.filter(rating => {
+        const hubId = typeof rating.social_hub === 'string'
+          ? rating.social_hub
+          : rating.social_hub?.id
+        return hubId !== socialHubId
+      })
+      return {
+        ...state,
+        comments: [...otherComments, ...comments],
+        ratings: [...otherRatings, ...ratings],
+      }
+    }
+    case 'update_social_hub':
+      return {
+        ...state,
+        socialHubs: state.socialHubs.map(hub =>
+          hub.id === action.socialHub.id ? action.socialHub : hub
+        ),
+      }
     case 'add_to_cart': {
       // Use crypto.getRandomValues for cryptographically secure random ID generation
       const randomBytes = new Uint8Array(9);
@@ -389,7 +418,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               
             // Also load user reservations using standard REST API
             try {
-              const reservationsData = await apiService.reservations.list({ customer_id: userData.id }) as any
+              const reservationsData = await apiService.reservations.list({ customer_id: userData.id })
               dispatch({ type: 'set_reservations', reservations: reservationsData.results || reservationsData })
             } catch (error) {
               console.error('Failed to load reservations during auth restore:', error)
@@ -456,51 +485,47 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (hasLoadedInitialDataRef.current && dataLoadedUserIdRef.current === currentUserId) return
     
     const loadInitialData = async () => {
-      // Set loading flag to prevent concurrent loads
       isLoadingRef.current = true
-      
-      try {
-        try {
-          // Load events (all pages)
-          dispatch({ type: 'set_loading', key: 'events', value: true })
-          
-          const events = await apiUtils.getAllEvents()
-          dispatch({ type: 'set_events', events: events })
-          dispatch({ type: 'set_loading', key: 'events', value: false })
-          
-          // Clean up stale reservations after loading events
-          dispatch({ type: 'cleanup_stale_reservations' })
-        } catch (error) {
-          // Use local data as fallback
-          try {
-            const { events } = await import('../data/events')
-            dispatch({ type: 'set_events', events: events as any })
-            dispatch({ type: 'set_loading', key: 'events', value: false })
-            dispatch({ type: 'set_error', key: 'events', value: null })
-          } catch (importError) {
-            dispatch({ type: 'set_loading', key: 'events', value: false })
-            dispatch({ type: 'set_error', key: 'events', value: 'Failed to load events' })
-          }
-        }
 
-      try {
-        // Load social hubs (all pages)
-        dispatch({ type: 'set_loading', key: 'socialHubs', value: true })
-        
-        const socialHubs = await apiUtils.getAllSocialHubs()
-        // Sort social hubs by average rating (highest first) for popular venues display
-        const sortedSocialHubs = socialHubs.sort((a, b) => {
+      dispatch({ type: 'set_loading', key: 'events', value: true })
+      dispatch({ type: 'set_loading', key: 'socialHubs', value: true })
+      dispatch({ type: 'set_loading', key: 'eventCategories', value: true })
+
+      const [eventsResult, socialHubsResult, categoriesResult] = await Promise.allSettled([
+        apiUtils.getAllEvents(),
+        apiUtils.getAllSocialHubs(),
+        apiUtils.getAllEventCategories(),
+      ])
+
+      if (eventsResult.status === 'fulfilled') {
+        dispatch({ type: 'set_events', events: eventsResult.value })
+        dispatch({ type: 'set_loading', key: 'events', value: false })
+        dispatch({ type: 'set_error', key: 'events', value: null })
+        dispatch({ type: 'cleanup_stale_reservations' })
+      } else {
+        try {
+          const { events } = await import('../data/events')
+          dispatch({ type: 'set_events', events: events as any })
+          dispatch({ type: 'set_loading', key: 'events', value: false })
+          dispatch({ type: 'set_error', key: 'events', value: null })
+        } catch {
+          dispatch({ type: 'set_loading', key: 'events', value: false })
+          dispatch({ type: 'set_error', key: 'events', value: 'Failed to load events' })
+        }
+      }
+
+      if (socialHubsResult.status === 'fulfilled') {
+        const sortedSocialHubs = socialHubsResult.value.sort((a, b) => {
           const ratingA = a.average_rating || 0
           const ratingB = b.average_rating || 0
           return ratingB - ratingA
         })
         dispatch({ type: 'set_social_hubs', socialHubs: sortedSocialHubs })
         dispatch({ type: 'set_loading', key: 'socialHubs', value: false })
-      } catch (error) {
-        // Use local data as fallback
+        dispatch({ type: 'set_error', key: 'socialHubs', value: null })
+      } else {
         try {
           const { socialHubs } = await import('../data/events')
-          // Sort fallback social hubs by average rating (highest first)
           const sortedFallbackHubs = (socialHubs as any).sort((a: any, b: any) => {
             const ratingA = a.average_rating || 0
             const ratingB = b.average_rating || 0
@@ -509,21 +534,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           dispatch({ type: 'set_social_hubs', socialHubs: sortedFallbackHubs })
           dispatch({ type: 'set_loading', key: 'socialHubs', value: false })
           dispatch({ type: 'set_error', key: 'socialHubs', value: null })
-        } catch (importError) {
+        } catch {
           dispatch({ type: 'set_loading', key: 'socialHubs', value: false })
           dispatch({ type: 'set_error', key: 'socialHubs', value: 'Failed to load social hubs' })
         }
       }
 
-      try {
-        // Load event categories (all pages)
-        dispatch({ type: 'set_loading', key: 'eventCategories', value: true })
-        
-        const eventCategories = await apiUtils.getAllEventCategories()
-        dispatch({ type: 'set_event_categories', eventCategories: eventCategories })
+      if (categoriesResult.status === 'fulfilled') {
+        dispatch({ type: 'set_event_categories', eventCategories: categoriesResult.value })
         dispatch({ type: 'set_loading', key: 'eventCategories', value: false })
-      } catch (error) {
-        // Use local data as fallback
+        dispatch({ type: 'set_error', key: 'eventCategories', value: null })
+      } else {
         const mockCategories = [
           {
             "id": "539fca64-1cc9-44d1-87dd-68feaaeeadbb",
@@ -580,15 +601,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         dispatch({ type: 'set_error', key: 'eventCategories', value: null })
       }
 
-        // Reservations are loaded during auth restore, no need to load them again here
-        
-        // Mark as loaded for this user
-        dataLoadedUserIdRef.current = currentUserId
-        hasLoadedInitialDataRef.current = true
-      } finally {
-        // Always reset loading flag, even if there was an error
-        isLoadingRef.current = false
-      }
+      dataLoadedUserIdRef.current = currentUserId
+      hasLoadedInitialDataRef.current = true
+      isLoadingRef.current = false
     }
 
     loadInitialData()

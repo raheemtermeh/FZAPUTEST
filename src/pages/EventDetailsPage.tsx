@@ -10,6 +10,7 @@ import { formatEventDate } from '../utils/solarHijriCalendar'
 import { handleImageErrorWithRetry, getDefaultVenueImage } from '../utils/imageRetry'
 import { getEventImageUrl, handleEventImageError } from '../utils/eventImageUtils'
 import { useState, useEffect, useRef } from 'react'
+import { apiService } from '../services/api'
 import { apiClient } from '../services/apiClient'
 import { openPaymentGateway, getPaymentRequestMetadata } from '../utils/payment'
 
@@ -347,7 +348,8 @@ export default function EventDetailsPage() {
         total_amount: totalAmount,
         payment_method: paymentMethod,
         status: isGatewayPayment ? 'pending' as const : 'confirmed' as const,
-        reservation_date: new Date().toISOString()
+        reservation_date: new Date().toISOString(),
+        ...getPaymentRequestMetadata(),
       }
       
       const newReservation = await apiClient.post('reservations/', reservationData)
@@ -358,6 +360,11 @@ export default function EventDetailsPage() {
           reservationId: newReservation.reservation_id,
           paymentId: newReservation.payment_id,
           eventId: eventData.id,
+          eventName: eventData.name,
+          startTime: eventData.start_time,
+          endTime: eventData.end_time,
+          numberOfPeople: peopleCount,
+          totalAmount,
         }))
 
         await openPaymentGateway(newReservation.payment_url)
@@ -439,31 +446,51 @@ export default function EventDetailsPage() {
 
   // Fetch event data from API
   useEffect(() => {
+    if (!id) return
+
+    const existingEvent = state.events.find(x => x.id === id) || events.find(x => x.id === id)
+    if (existingEvent) {
+      setEventData(existingEvent as unknown as EventData)
+      setLoading(false)
+    }
+
+    let cancelled = false
+
     const fetchEventData = async () => {
-      if (!id) return
-      
       try {
-        setLoading(true)
+        if (!existingEvent) {
+          setLoading(true)
+        }
         setError(null)
-        
-        // Try to get from API first
-        const data = await apiClient.get(`events/${id}/`) as EventData
-        setEventData(data)
+
+        const data = await apiService.events.get(id) as EventData
+        if (!cancelled) {
+          setEventData(data)
+        }
       } catch (err) {
         console.error('Failed to fetch event data:', err)
-        setError('Failed to load event data')
-        
-        // Fallback to existing data
-        const fallbackEvent = state.events.find(x => x.id === id) || events.find(x => x.id === id)
-        if (fallbackEvent) {
-          setEventData(fallbackEvent as unknown as EventData)
+        if (!cancelled) {
+          setError('Failed to load event data')
+
+          if (!existingEvent) {
+            const fallbackEvent = state.events.find(x => x.id === id) || events.find(x => x.id === id)
+            if (fallbackEvent) {
+              setEventData(fallbackEvent as unknown as EventData)
+            }
+          }
         }
       } finally {
-        setLoading(false)
+        if (!cancelled) {
+          setLoading(false)
+        }
       }
     }
-    
+
     fetchEventData()
+
+    return () => {
+      cancelled = true
+    }
     // Only refetch when the event id changes; depending on state.events would
     // re-issue this request every time the global catalog updates.
   }, [id])

@@ -4,6 +4,7 @@ import { Heart, Star, Users, Calendar, Phone, Globe, Trash2, Search, Filter } fr
 import { apiClient } from '../services/apiClient';
 import { API_CONFIG } from '../config/api';
 import { getDefaultVenueImage } from '../utils/imageRetry';
+import { useSearchInput } from '../hooks/useSearchInput';
 
 interface SocialHub {
   id: string;
@@ -35,7 +36,7 @@ const FavoritesPage: React.FC<FavoritesPageProps> = ({ customerId, accessToken }
   const [favorites, setFavorites] = useState<SocialHub[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
+  const { searchQuery: searchTerm, setSearchQuery: setSearchTerm, getInputProps } = useSearchInput();
   const [sortBy, setSortBy] = useState<'name' | 'rating' | 'events'>('name');
   const [filterBy, setFilterBy] = useState<'all' | 'with_events' | 'high_rated'>('all');
 
@@ -225,9 +226,9 @@ const FavoritesPage: React.FC<FavoritesPageProps> = ({ customerId, accessToken }
               <input
                 type="text"
                 placeholder={t('favorites.searchPlaceholder')}
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-3 bg-white/20 border border-white/30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-pink-400"
+                {...getInputProps({
+                  className: 'w-full pl-10 pr-4 py-3 bg-white/20 border border-white/30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-pink-400',
+                })}
               />
             </div>
 
@@ -498,9 +499,9 @@ export default FavoritesPage;
               <input
                 type="text"
                 placeholder={t('favorites.searchPlaceholder')}
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-3 bg-white/20 border border-white/30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-pink-400"
+                {...getInputProps({
+                  className: 'w-full pl-10 pr-4 py-3 bg-white/20 border border-white/30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-pink-400',
+                })}
               />
             </div>
 
@@ -771,9 +772,9 @@ export default FavoritesPage;
               <input
                 type="text"
                 placeholder={t('favorites.searchPlaceholder')}
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-3 bg-white/20 border border-white/30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-pink-400"
+                {...getInputProps({
+                  className: 'w-full pl-10 pr-4 py-3 bg-white/20 border border-white/30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-pink-400',
+                })}
               />
             </div>
 
@@ -1044,9 +1045,9 @@ export default FavoritesPage;
               <input
                 type="text"
                 placeholder={t('favorites.searchPlaceholder')}
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-3 bg-white/20 border border-white/30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-pink-400"
+                {...getInputProps({
+                  className: 'w-full pl-10 pr-4 py-3 bg-white/20 border border-white/30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-pink-400',
+                })}
               />
             </div>
 
@@ -1317,9 +1318,9 @@ export default FavoritesPage;
               <input
                 type="text"
                 placeholder={t('favorites.searchPlaceholder')}
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-3 bg-white/20 border border-white/30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-pink-400"
+                {...getInputProps({
+                  className: 'w-full pl-10 pr-4 py-3 bg-white/20 border border-white/30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-pink-400',
+                })}
               />
             </div>
 
@@ -1590,9 +1591,9 @@ export default FavoritesPage;
               <input
                 type="text"
                 placeholder={t('favorites.searchPlaceholder')}
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-3 bg-white/20 border border-white/30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-pink-400"
+                {...getInputProps({
+                  className: 'w-full pl-10 pr-4 py-3 bg-white/20 border border-white/30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-pink-400',
+                })}
               />
             </div>
 
@@ -1863,9 +1864,9 @@ export default FavoritesPage;
               <input
                 type="text"
                 placeholder={t('favorites.searchPlaceholder')}
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-3 bg-white/20 border border-white/30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-pink-400"
+                {...getInputProps({
+                  className: 'w-full pl-10 pr-4 py-3 bg-white/20 border border-white/30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-pink-400',
+                })}
               />
             </div>
 

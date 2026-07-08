@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useLanguage } from '../contexts/LanguageContext'
 import { formatEventDate } from '../utils/solarHijriCalendar'
 import { isTicketSalesClosed, shouldShowEventAsCompleted, canUserRateEvent } from '../utils/eventStatusUpdater'
-import { apiService, apiUtils } from '../services/api'
+import { apiService } from '../services/api'
 import Icon from './Icon'
 import type { Rating, Comment } from '../data/events'
 
@@ -135,17 +135,13 @@ export default function RatingReview({ eventId, socialHubId, onClose }: RatingRe
         dispatch({ type: 'add_comment', comment: newComment })
       }
 
-      // Refresh social hubs data to get updated average ratings
-      try {
-        const updatedSocialHubs = await apiUtils.getAllSocialHubs()
-        const sortedSocialHubs = updatedSocialHubs.sort((a, b) => {
-          const ratingA = a.average_rating || 0
-          const ratingB = b.average_rating || 0
-          return ratingB - ratingA
-        })
-        dispatch({ type: 'set_social_hubs', socialHubs: sortedSocialHubs })
-      } catch (error) {
-        console.error('Failed to refresh social hubs after rating:', error)
+      if (socialHubId) {
+        try {
+          const updatedHub = await apiService.socialHubs.get(socialHubId)
+          dispatch({ type: 'update_social_hub', socialHub: updatedHub })
+        } catch (error) {
+          console.error('Failed to refresh social hub after rating:', error)
+        }
       }
 
       // Reset form

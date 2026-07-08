@@ -6,8 +6,10 @@ import Icon from '../components/Icon'
 import BackButton from '../components/BackButton'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import ScrollToTop from '../components/ScrollToTop'
+import NumericKeypad from '../components/NumericKeypad'
 import { useLanguage } from '../contexts/LanguageContext'
-import { toPersianNumbers, toEnglishNumbers } from '../utils/persianNumbers'
+import { useNumericInput } from '../hooks/useNumericInput'
+import { toPersianNumbers } from '../utils/persianNumbers'
 import { getErrorMessage } from '../utils/errorTranslator'
 
 export default function LoginPage() {
@@ -29,6 +31,26 @@ export default function LoginPage() {
   const [acceptTerms, setAcceptTerms] = useState(false)
   const [userExists, setUserExists] = useState(false)
   const navigate = useNavigate()
+
+  const phoneInput = useNumericInput({
+    value: phone,
+    onChange: setPhone,
+    maxLength: 10,
+    variant: 'phone',
+    autoComplete: 'tel-national',
+    placeholder: '9304041533',
+    className: 'bg-transparent flex-1 outline-none text-slate-100 placeholder-slate-400 text-responsive-base focus-ring',
+  })
+
+  const codeInput = useNumericInput({
+    value: code,
+    onChange: setCode,
+    maxLength: 4,
+    variant: 'otp',
+    autoComplete: 'one-time-code',
+    placeholder: '1234',
+    className: 'bg-transparent flex-1 outline-none text-slate-100 placeholder-slate-400 text-center text-lg sm:text-xl md:text-2xl tracking-widest focus-ring',
+  })
 
   // Format phone number to +98 format
   const formatPhoneNumber = (phoneNumber: string): string => {
@@ -223,15 +245,11 @@ export default function LoginPage() {
                   <span className="text-lg">📱</span>
                   <span className="text-slate-400 text-sm font-medium">{language === 'fa' ? '+۹۸' : '+98'}</span>
                 </div>
-                <input
-                  type="tel"
-                  placeholder={language === 'fa' ? '۹۳۰۴۰۴۱۵۳۳' : '9304041533'}
-                  value={language === 'fa' ? toPersianNumbers(phone) : phone}
-                  onChange={(e) => setPhone(toEnglishNumbers(e.target.value).replace(/[^\d]/g, '').slice(0, 10))}
-                  className="bg-transparent flex-1 outline-none text-slate-100 placeholder-slate-400 text-responsive-base focus-ring"
-                  dir="ltr"
-                />
+                <input {...phoneInput.inputProps} />
               </div>
+              {phoneInput.showKeypad && (
+                <NumericKeypad onDigit={phoneInput.appendDigit} onBackspace={phoneInput.backspace} />
+              )}
               <p className="text-xs text-slate-400 flex items-center gap-1">
                 <span>ℹ️</span>
                 {t('common.enterIranianMobile')}
@@ -257,15 +275,11 @@ export default function LoginPage() {
                 <div className="flex items-center gap-2 text-teal-400">
                   <span className="text-lg">🎫</span>
                 </div>
-                <input
-                  type="text"
-                  placeholder={language === 'fa' ? '۱۲۳۴' : '1234'}
-                  value={language === 'fa' ? toPersianNumbers(code) : code}
-                  onChange={(e) => setCode(toEnglishNumbers(e.target.value).replace(/[^\d]/g, '').slice(0, 4))}
-                  className="bg-transparent flex-1 outline-none text-slate-100 placeholder-slate-400 text-center text-lg sm:text-xl md:text-2xl tracking-widest focus-ring"
-                  dir="ltr"
-                />
+                <input {...codeInput.inputProps} />
               </div>
+              {codeInput.showKeypad && (
+                <NumericKeypad onDigit={codeInput.appendDigit} onBackspace={codeInput.backspace} />
+              )}
               <p className="text-xs text-slate-400 flex items-center gap-1" dir={language === 'fa' ? 'rtl' : 'ltr'}>
                 <span>📨</span>
                 {language === 'fa' 

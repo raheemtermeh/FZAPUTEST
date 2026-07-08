@@ -3,10 +3,32 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import { useStore, useCart, useCartTotal } from '../state/apiStore'
 import Icon from '../components/Icon'
 import { useLanguage } from '../contexts/LanguageContext'
-import { formatPersianCurrency, formatPersianNumber, toPersianNumbers, formatCountdown, formatCurrency } from '../utils/persianNumbers'
+import { formatPersianNumber, formatCountdown, formatCurrency, formatDate, formatTimeRange24 } from '../utils/persianNumbers'
 import { apiClient } from '../services/apiClient'
 import { getDefaultVenueImage } from '../utils/imageRetry'
 import { normalizeImageUrl } from '../utils/capacitorImageUtils'
+import { openPaymentGateway, getPaymentRequestMetadata } from '../utils/payment'
+import type { Language } from '../i18n'
+
+type ReservedSummary = {
+  name: string
+  startTime: string
+  endTime: string
+  numberOfPeople: number
+  totalAmount: number
+}
+
+function formatTimeRangeHelper(startTime: string, endTime: string, language: Language): string {
+  try {
+    const start = new Date(startTime)
+    const end = new Date(endTime)
+    const startTimeStr = start.toTimeString().slice(0, 5)
+    const endTimeStr = end.toTimeString().slice(0, 5)
+    return formatTimeRange24(startTimeStr, endTimeStr, language)
+  } catch {
+    return startTime
+  }
+}
 
 // Simple in-memory cache for wallet balance to avoid
 // calling the balance API more than once every 3 seconds
@@ -22,9 +44,9 @@ export default function CartPage() {
   const [showConfirmation, setShowConfirmation] = useState(false)
   const [isReserving, setIsReserving] = useState<string | null>(null)
   const [showSuccessModal, setShowSuccessModal] = useState(false)
-  const [reservedEvent, setReservedEvent] = useState<any>(null)
+  const [reservedEvent, setReservedEvent] = useState<ReservedSummary | null>(null)
   const [timeRemaining, setTimeRemaining] = useState<number>(0)
-  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'direct'>('direct')
+  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'zarinpal'>('zarinpal')
   const [walletBalance, setWalletBalance] = useState(state.auth.user?.balance || 0)
   const [isLoadingBalance, setIsLoadingBalance] = useState(false)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
@@ -167,79 +189,55 @@ export default function CartPage() {
     }
   }
 
-  const handleDirectReserve = async (cartItem: any) => {
+  const createCartReservation = async (cartItem: (typeof cartItems)[number]) => {
     if (!state.auth.user) {
-      // Store the current URL for redirect after login
-      const currentUrl = `/cart`
-      dispatch({ type: 'set_redirect_url', url: currentUrl })
-      navigate('/login')
-      return
+      return null
     }
 
-    const totalAmount = cartItem.event.price * cartItem.numberOfPeople
+    const totalAmount = cartItem.totalPrice
+    const isGatewayPayment = paymentMethod === 'zarinpal'
 
-    // Check wallet balance if wallet payment is selected
-    if (paymentMethod === 'wallet') {
-      if (walletBalance < totalAmount) {
-        alert(t('payment.insufficientBalance') || 'موجودی کیف پول کافی نیست')
-        return
-      }
+    const reservationData = {
+      event: cartItem.event.id,
+      customer: state.auth.user.id,
+      number_of_people: cartItem.numberOfPeople,
+      total_amount: totalAmount,
+      payment_method: paymentMethod,
+      status: isGatewayPayment ? 'pending' as const : 'confirmed' as const,
+      reservation_date: new Date().toISOString(),
+      ...getPaymentRequestMetadata(),
     }
 
-    setIsReserving(cartItem.id)
-    
-    try {
-      // Create reservation via API
-      const reservationData = {
-        event: cartItem.event.id,
-        customer: state.auth.user.id,
-        number_of_people: cartItem.numberOfPeople,
-        total_amount: totalAmount,
-        payment_method: paymentMethod,
-        status: 'confirmed' as const,
-        reservation_date: new Date().toISOString()
-      }
-      
-      const newReservation = await apiClient.post('reservations/', reservationData)
-      
-      // Update wallet balance if paid by wallet
-      if (paymentMethod === 'wallet') {
-        const newBalance = walletBalance - totalAmount
-        setWalletBalance(newBalance)
-        dispatch({
-          type: 'login',
-          customer: { ...state.auth.user, balance: newBalance }
-        })
-      }
-      
-      // Remove from cart since it's now a confirmed reservation
-      dispatch({
-        type: 'remove_from_cart',
-        cartItemId: cartItem.id
-      })
-      
-      // Update local state with confirmed status
-      dispatch({
-        type: 'reserve',
-        eventId: cartItem.event.id,
-        customerId: state.auth.user.id,
-        numberOfPeople: cartItem.numberOfPeople,
-        status: 'confirmed'
-      })
-      
-      setReservedEvent(cartItem.event)
-      setShowSuccessModal(true)
-    } catch (error) {
-      console.error('Failed to create reservation:', error)
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error'
-      if (errorMessage.includes('Insufficient') || errorMessage.includes('balance')) {
-        alert(t('payment.insufficientBalance') || 'موجودی کیف پول کافی نیست')
-      } else {
-        alert(`${t('payment.reservationFailed') || 'رزرو ناموفق بود'}: ${errorMessage}`)
-      }
-    } finally {
-      setIsReserving(null)
+    return apiClient.post<{
+      reservation_id?: string
+      payment_id?: string
+      payment_url?: string
+      total_amount?: number
+    }>('reservations/', reservationData)
+  }
+
+  const redirectToPaymentGateway = async (
+    cartItem: (typeof cartItems)[number],
+    newReservation: { reservation_id?: string; payment_id?: string; payment_url?: string }
+  ) => {
+    if (!newReservation.payment_url) {
+      throw new Error(t('payment.reservationFailed') || 'رزرو ناموفق بود')
     }
+
+    sessionStorage.setItem('pendingReservation', JSON.stringify({
+      reservationId: newReservation.reservation_id,
+      paymentId: newReservation.payment_id,
+      eventId: cartItem.event.id,
+      cartItemId: cartItem.id,
+      eventName: cartItem.event.name,
+      startTime: cartItem.event.start_time,
+      endTime: cartItem.event.end_time,
+      numberOfPeople: cartItem.numberOfPeople,
+      totalAmount: cartItem.totalPrice,
+      fromCart: true,
+    }))
+
+    await openPaymentGateway(newReservation.payment_url)
   }
 
   const removeItem = (cartItemId: string) => {
@@ -275,32 +273,36 @@ export default function CartPage() {
     setIsReserving('bulk')
     
     try {
-      const confirmedReservations = []
-      const errors = []
+      if (paymentMethod === 'zarinpal') {
+        const cartItem = allCartItems[0]
+        const newReservation = await createCartReservation(cartItem)
+        if (!newReservation) {
+          return
+        }
 
-      // Process all reservations
+        await redirectToPaymentGateway(cartItem, newReservation)
+        return
+      }
+
+      const confirmedItems: (typeof cartItems)[number][] = []
+      const errors: string[] = []
+      let totalPaid = 0
+
       for (const cartItem of allCartItems) {
         try {
-          const reservationData = {
-            event: cartItem.event.id,
-            customer: state.auth.user.id,
-            number_of_people: cartItem.numberOfPeople,
-            total_amount: cartItem.totalPrice,
-            payment_method: paymentMethod,
-            status: 'confirmed' as const,
-            reservation_date: new Date().toISOString()
+          const newReservation = await createCartReservation(cartItem)
+          if (!newReservation) {
+            continue
           }
-          
-          const newReservation = await apiClient.post('reservations/', reservationData)
-          confirmedReservations.push(newReservation)
-          
-          // Remove from cart since it's now a confirmed reservation
+
+          confirmedItems.push(cartItem)
+          totalPaid += cartItem.totalPrice
+
           dispatch({
             type: 'remove_from_cart',
             cartItemId: cartItem.id
           })
-          
-          // Update local state with confirmed status
+
           dispatch({
             type: 'reserve',
             eventId: cartItem.event.id,
@@ -319,9 +321,7 @@ export default function CartPage() {
         }
       }
 
-      // Update wallet balance if paid by wallet
-      if (paymentMethod === 'wallet' && confirmedReservations.length > 0) {
-        const totalPaid = confirmedReservations.reduce((sum, res) => sum + (res.total_amount || 0), 0)
+      if (paymentMethod === 'wallet' && confirmedItems.length > 0) {
         const newBalance = walletBalance - totalPaid
         setWalletBalance(newBalance)
         dispatch({
@@ -330,8 +330,17 @@ export default function CartPage() {
         })
       }
 
-      if (confirmedReservations.length > 0) {
-        setReservedEvent({ name: `${confirmedReservations.length} reservations` })
+      if (confirmedItems.length > 0) {
+        const firstItem = confirmedItems[0]
+        setReservedEvent({
+          name: confirmedItems.length === 1
+            ? firstItem.event.name
+            : `${confirmedItems.length} ${t('common.events') || 'events'}`,
+          startTime: firstItem.event.start_time,
+          endTime: firstItem.event.end_time,
+          numberOfPeople: confirmedItems.reduce((sum, item) => sum + item.numberOfPeople, 0),
+          totalAmount: totalPaid,
+        })
         setShowSuccessModal(true)
       }
 
@@ -634,9 +643,9 @@ export default function CartPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setPaymentMethod('direct')}
+                        onClick={() => setPaymentMethod('zarinpal')}
                         className={`p-4 rounded-xl border-2 transition-all ${
-                          paymentMethod === 'direct'
+                          paymentMethod === 'zarinpal'
                             ? 'border-purple-500 bg-purple-500/20'
                             : 'border-slate-700 bg-slate-800/40 hover:border-slate-600'
                         }`}
@@ -707,15 +716,17 @@ export default function CartPage() {
               </div>
               <div className="flex items-center justify-between p-3 bg-slate-800/40 rounded-xl">
                 <span className="text-responsive-sm text-slate-400">{t('pages.reservation.dateTime')}</span>
-                <span className="text-responsive-sm font-medium">{reservedEvent.time}</span>
+                <span className="text-responsive-sm font-medium">
+                  {formatDate(reservedEvent.startTime, language)} • {formatTimeRangeHelper(reservedEvent.startTime, reservedEvent.endTime, language)}
+                </span>
               </div>
               <div className="flex items-center justify-between p-3 bg-slate-800/40 rounded-xl">
                 <span className="text-responsive-sm text-slate-400">{t('pages.reservation.people')}</span>
-                <span className="text-responsive-sm font-medium">{formatPersianNumber(reservedEvent.numberOfPeople || 1)}</span>
+                <span className="text-responsive-sm font-medium">{formatPersianNumber(reservedEvent.numberOfPeople)}</span>
               </div>
               <div className="flex items-center justify-between p-3 bg-slate-800/40 rounded-xl">
                 <span className="text-responsive-sm text-slate-400">{t('pages.reservation.total')}</span>
-                <span className="text-responsive-sm font-bold text-green-400">{formatCurrency(reservedEvent.price * (reservedEvent.numberOfPeople || 1), language, t('common.currency'))}</span>
+                <span className="text-responsive-sm font-bold text-green-400">{formatCurrency(reservedEvent.totalAmount, language, t('common.currency'))}</span>
               </div>
             </div>
             <div className="flex gap-3">

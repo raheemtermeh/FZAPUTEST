@@ -1,27 +1,21 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { NavLink, useSearchParams } from 'react-router-dom'
 import { useStore } from '../state/apiStore'
 import Icon from '../components/Icon'
 import SocialHubCard from '../components/SocialHubCard'
 import { useLanguage } from '../contexts/LanguageContext'
 import { formatNumber } from '../utils/persianNumbers'
+import { useSearchInput } from '../hooks/useSearchInput'
 
 export default function SocialHubsPage() {
   const [searchParams] = useSearchParams()
   const { state, dispatch } = useStore()
   const { t, isRTL, language } = useLanguage()
-  const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState<'name' | 'rating' | 'events'>('name')
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
 
-  const searchParam = searchParams.get('search')
-
-  // Initialize search query from URL parameter
-  useEffect(() => {
-    if (searchParam) {
-      setSearchQuery(searchParam)
-    }
-  }, [searchParam])
+  const searchParam = searchParams.get('search') ?? ''
+  const { searchQuery, setSearchQuery, getInputProps } = useSearchInput(searchParam)
 
 
   // Filter and sort social hubs
@@ -72,14 +66,15 @@ export default function SocialHubsPage() {
       <div className="card p-4 md:p-6">
         <div className="flex flex-col sm:flex-row gap-4">
           <div className="flex-1">
-            <div className="relative">
-              <Icon name="search" className={`absolute top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400 ${isRTL ? 'right-3' : 'left-3'}`} />
+            <div className="flex items-center gap-3 w-full py-2 px-3 bg-slate-800 border border-slate-700 rounded-lg focus-within:border-purple-500">
+              <Icon name="search" className="w-4 h-4 text-slate-400 shrink-0" />
               <input
                 type="text"
                 placeholder={t('pages.venues.searchPlaceholder')}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className={`w-full py-2 bg-slate-800 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-400 focus:outline-none focus:border-purple-500 ${isRTL ? 'pr-10 pl-4' : 'pl-10 pr-4'}`}
+                {...getInputProps({
+                  dir: isRTL ? 'rtl' : 'ltr',
+                  className: 'flex-1 min-w-0 bg-transparent text-slate-100 placeholder-slate-400 focus:outline-none',
+                })}
               />
             </div>
           </div>

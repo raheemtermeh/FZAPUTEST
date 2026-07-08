@@ -52,16 +52,18 @@ export default function ReservationsPage() {
 
   // Load reservations when page loads, user changes, or location changes
   useEffect(() => {
-    const loadReservations = async () => {
+    const loadReservations = async (forceRefresh = false) => {
       if (!state.auth.user) return
 
       try {
         const accessToken = localStorage.getItem('access_token')
         if (!accessToken) return
 
-        const data = await apiClient.get(`reservations/?customer_id=${state.auth.user.id}`)
-        if (data && data.results) {
-          console.log('Loaded reservations in ReservationsPage:', data.results)
+        const data = await apiService.reservations.list(
+          { customer_id: state.auth.user.id },
+          forceRefresh ? { enabled: false } : undefined
+        )
+        if (data?.results) {
           dispatch({ type: 'set_reservations', reservations: data.results })
         }
       } catch (error) {
@@ -69,13 +71,11 @@ export default function ReservationsPage() {
       }
     }
 
-    // Load immediately
     loadReservations()
 
-    // Also refresh when page becomes visible (user returns from payment)
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible' && state.auth.user) {
-        loadReservations()
+        loadReservations(true)
       }
     }
 

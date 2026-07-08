@@ -7,6 +7,7 @@ import ScrollToTop from '../components/ScrollToTop'
 import { apiService } from '../services/api'
 import { getAvatarUrl } from '../utils/avatarUtils'
 import { useElementHeight } from './layout'
+import { useKeyboardVisible } from '../hooks/useKeyboardVisible'
 
 function TabLink({ to, label, icon }: { to: string; label: string; icon: string }) {
   const { t } = useLanguage()
@@ -46,6 +47,7 @@ export default function AppLayout() {
   const footerRef = useRef<HTMLElement | null>(null)
   const headerHeight = useElementHeight(headerRef)
   const footerHeight = useElementHeight(footerRef)
+  const isKeyboardVisible = useKeyboardVisible()
 
   const fetchUnreadCount = useCallback(async () => {
     try {
@@ -151,8 +153,12 @@ export default function AppLayout() {
   useEffect(() => {
     const rootStyle = document.documentElement.style
     rootStyle.setProperty('--app-header-height', `${headerHeight}px`)
-    rootStyle.setProperty('--app-footer-height', `${footerHeight}px`)
-  }, [headerHeight, footerHeight])
+    rootStyle.setProperty(
+      '--app-footer-height',
+      isKeyboardVisible ? '0px' : `${footerHeight}px`,
+    )
+    rootStyle.setProperty('--app-keyboard-visible', isKeyboardVisible ? '1' : '0')
+  }, [headerHeight, footerHeight, isKeyboardVisible])
 
   return (
     <div className={`min-h-dvh w-full relative flex flex-col ${isRTL ? 'rtl' : 'ltr'}`}>
@@ -266,7 +272,13 @@ export default function AppLayout() {
       </main>
 
       {/* Bottom Navigation */}
-      <nav ref={footerRef} className="fixed bottom-0 left-0 right-0 z-30 flex justify-center px-4 sm:px-6 nav-safe-bottom">
+      <nav
+        ref={footerRef}
+        aria-hidden={isKeyboardVisible}
+        className={`fixed bottom-0 left-0 right-0 z-30 flex justify-center px-4 sm:px-6 nav-safe-bottom transition-opacity duration-150 ${
+          isKeyboardVisible ? 'opacity-0 pointer-events-none invisible' : ''
+        }`}
+      >
         <div className="w-full">
           <div className="glass-card px-2 sm:px-3 py-2 m-2 sm:m-3">
             <div className="grid grid-cols-5 gap-1 sm:gap-2">

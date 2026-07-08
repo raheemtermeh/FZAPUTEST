@@ -6,20 +6,21 @@ import BackButton from '../components/BackButton'
 import { apiService, SupportTicket, TicketComment } from '../services/api'
 import { formatDate } from '../utils/persianNumbers'
 import { ImageUploadService } from '../services/imageUploadService'
+import { useImeTextInput } from '../hooks/useImeTextInput'
 
 export default function SupportPage() {
   const { t, isRTL, language } = useLanguage()
   const { state, dispatch } = useStore()
   const navigate = useNavigate()
   const [activeTab, setActiveTab] = useState<'contact' | 'tickets' | 'create'>('contact')
+  const ticketTitle = useImeTextInput()
+  const ticketDescription = useImeTextInput()
   const [newTicket, setNewTicket] = useState({
-    title: '',
-    description: '',
     category: '',
     priority: 'medium' as 'low' | 'medium' | 'high' | 'urgent'
   })
   const [selectedTicket, setSelectedTicket] = useState<SupportTicket | null>(null)
-  const [newComment, setNewComment] = useState('')
+  const newCommentInput = useImeTextInput()
   const [showTicketDetails, setShowTicketDetails] = useState(false)
   const [tickets, setTickets] = useState<SupportTicket[]>([])
   const [loading, setLoading] = useState(false)
@@ -173,14 +174,21 @@ export default function SupportPage() {
       return
     }
 
+    const title = ticketTitle.getCurrentValue().trim()
+    const description = ticketDescription.getCurrentValue().trim()
+
+    if (!title || !description || !newTicket.category) {
+      return
+    }
+
     try {
       setCreatingTicket(true)
       setError(null)
       
       // Create ticket first to get the ticket ID
       const createdTicket = await apiService.support.tickets.create({
-        title: newTicket.title,
-        description: newTicket.description,
+        title,
+        description,
         category: newTicket.category,
         priority: newTicket.priority
       })
@@ -219,7 +227,9 @@ export default function SupportPage() {
       setTickets(prevTickets => [createdTicket, ...prevTickets])
       
       // Reset form and switch to tickets tab
-      setNewTicket({ title: '', description: '', category: '', priority: 'medium' })
+      ticketTitle.setValue('')
+      ticketDescription.setValue('')
+      setNewTicket({ category: '', priority: 'medium' })
       setUploadedFiles([])
       setPreviewImages(prev => {
         prev.forEach(url => URL.revokeObjectURL(url))
@@ -235,13 +245,14 @@ export default function SupportPage() {
   }
 
   const handleAddComment = async (ticketId: string) => {
-    if (!newComment.trim()) return
+    const commentText = newCommentInput.getCurrentValue().trim()
+    if (!commentText) return
 
     try {
       setAddingComment(true)
       setError(null)
       
-      const comment = await apiService.support.tickets.addComment(ticketId, newComment.trim())
+      const comment = await apiService.support.tickets.addComment(ticketId, commentText)
       
       // Update tickets list with new comment
       setTickets(prevTickets => 
@@ -262,7 +273,7 @@ export default function SupportPage() {
         setSelectedTicket(updatedTicket)
       }
 
-      setNewComment('')
+      newCommentInput.setValue('')
     } catch (err) {
       console.error('Error adding comment:', err)
       setError(err instanceof Error ? err.message : 'Failed to add comment')
@@ -636,12 +647,12 @@ export default function SupportPage() {
                 {t('pages.support.ticketTitle')} <span className="text-red-400">*</span>
               </label>
               <input
-                type="text"
-                value={newTicket.title}
-                onChange={(e) => setNewTicket(prev => ({ ...prev, title: e.target.value }))}
-                className="w-full px-4 py-3 bg-slate-800/40 border border-slate-600 rounded-xl text-slate-100 focus:border-purple-500 focus:outline-none transition-colors placeholder-slate-400"
-                placeholder={t('pages.support.ticketTitlePlaceholder')}
-                required
+                {...ticketTitle.getInputProps({
+                  type: 'text',
+                  className: 'w-full px-4 py-3 bg-slate-800/40 border border-slate-600 rounded-xl text-slate-100 focus:border-purple-500 focus:outline-none transition-colors placeholder-slate-400',
+                  placeholder: t('pages.support.ticketTitlePlaceholder'),
+                  required: true,
+                })}
               />
             </div>
 
@@ -691,15 +702,16 @@ export default function SupportPage() {
                 {t('pages.support.description')} <span className="text-red-400">*</span>
               </label>
               <textarea
-                value={newTicket.description}
-                onChange={(e) => setNewTicket(prev => ({ ...prev, description: e.target.value }))}
-                className="w-full px-4 py-3 bg-slate-800/40 border border-slate-600 rounded-xl text-slate-100 focus:border-purple-500 focus:outline-none transition-colors resize-none h-32 placeholder-slate-400"
-                placeholder={t('pages.support.descriptionPlaceholder')}
-                required
+                {...ticketDescription.getTextareaProps({
+                  className: 'w-full px-4 py-3 bg-slate-800/40 border border-slate-600 rounded-xl text-slate-100 focus:border-purple-500 focus:outline-none transition-colors resize-none h-32 placeholder-slate-400',
+                  placeholder: t('pages.support.descriptionPlaceholder'),
+                  maxLength: 500,
+                  required: true,
+                })}
               />
               <div className="flex justify-between items-center text-xs text-slate-500">
                 <span>{t('pages.support.descriptionHelper')}</span>
-                <span>{newTicket.description.length}/500</span>
+                <span>{ticketDescription.value.length}/500</span>
               </div>
             </div>
 
@@ -764,7 +776,7 @@ export default function SupportPage() {
               <button 
                 type="submit"
                 className="btn-primary flex-1 sm:flex-none sm:px-8 py-3"
-                disabled={!newTicket.title || !newTicket.category || !newTicket.description || creatingTicket}
+                disabled={!ticketTitle.getCurrentValue().trim() || !newTicket.category || !ticketDescription.getCurrentValue().trim() || creatingTicket}
               >
                 <span className="mr-2">🚀</span>
                 {creatingTicket ? (t('common.loading') || 'Creating...') : t('pages.support.createTicket')}
@@ -788,7 +800,7 @@ export default function SupportPage() {
                 onClick={() => {
                   setShowTicketDetails(false)
                   setSelectedTicket(null)
-                  setNewComment('')
+                  newCommentInput.setValue('')
                 }}
                 className="text-slate-400 hover:text-slate-200 transition-colors"
               >
@@ -908,21 +920,21 @@ export default function SupportPage() {
                   ) : (
                     <div className="space-y-2">
                       <textarea
-                        value={newComment}
-                        onChange={(e) => setNewComment(e.target.value)}
-                        placeholder={t('pages.support.commentPlaceholder')}
-                        className="w-full px-4 py-3 bg-slate-800/40 border border-slate-600 rounded-xl text-slate-100 focus:border-purple-500 focus:outline-none transition-colors resize-none h-24 placeholder-slate-400"
+                        {...newCommentInput.getTextareaProps({
+                          placeholder: t('pages.support.commentPlaceholder'),
+                          className: 'w-full px-4 py-3 bg-slate-800/40 border border-slate-600 rounded-xl text-slate-100 focus:border-purple-500 focus:outline-none transition-colors resize-none h-24 placeholder-slate-400',
+                        })}
                       />
                       <div className="flex justify-end gap-2">
                         <button
-                          onClick={() => setNewComment('')}
+                          onClick={() => newCommentInput.setValue('')}
                           className="btn-ghost text-sm px-4 py-2"
                         >
                           {t('common.cancel')}
                         </button>
                         <button
                           onClick={() => handleAddComment(selectedTicket.id)}
-                          disabled={!newComment.trim() || addingComment}
+                          disabled={!newCommentInput.getCurrentValue().trim() || addingComment}
                           className="btn-primary text-sm px-4 py-2 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {addingComment ? (t('common.loading') || 'Sending...') : t('pages.support.sendMessage')}
