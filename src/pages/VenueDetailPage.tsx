@@ -115,7 +115,7 @@ export default function VenueDetailPage() {
       images.push(normalizeImageUrl(hub.image_url))
     }
     
-    // Add gallery images if available
+    // Add gallery images if available (normalize for Capacitor cache-busting)
     if (hub?.gallery_images && Array.isArray(hub.gallery_images)) {
       images.push(...hub.gallery_images.map((url: string) => normalizeImageUrl(url)))
     }

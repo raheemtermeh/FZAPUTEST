@@ -71,10 +71,8 @@ export default function ReservationsPage() {
       }
     }
 
-    // Load immediately
     loadReservations()
 
-    // Also refresh when page becomes visible (user returns from payment)
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible' && state.auth.user) {
         loadReservations(true)
