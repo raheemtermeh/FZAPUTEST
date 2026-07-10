@@ -1,7 +1,6 @@
-import { useState, useEffect } from 'react'
-import { NavLink, useNavigate, useLocation } from 'react-router-dom'
+import { useState, useMemo } from 'react'
+import { NavLink, useNavigate } from 'react-router-dom'
 import { useUnfilteredEvents, useStore, useRecommendedEvents, useFavoriteSocialHubs } from '../state/apiStore'
-import { apiUtils } from '../services/api'
 import Icon from '../components/Icon'
 import EventCard from '../components/EventCard'
 import SocialHubCard from '../components/SocialHubCard'
@@ -16,53 +15,15 @@ export default function HomePage() {
   const favoriteHubs = useFavoriteSocialHubs()
   const { state, dispatch } = useStore()
   const navigate = useNavigate()
-  const location = useLocation()
   const { t, isRTL } = useLanguage()
   const [searchQuery, setSearchQuery] = useState('')
   const [showSearchResults, setShowSearchResults] = useState(false)
 
-
-
-  // Refresh data when navigating to home page - always refresh on page load/refresh
-  useEffect(() => {
-    // Only run when on home page
-    if (location.pathname !== '/') return
-
-    const refreshData = async (forceRefresh: boolean = true) => {
-      try {
-        // Reload events with 1 minute cache, but force refresh on page load
-        dispatch({ type: 'set_loading', key: 'events', value: true })
-        const events = await apiUtils.getAllEvents(undefined, forceRefresh)
-        dispatch({ type: 'set_events', events: events })
-        dispatch({ type: 'set_loading', key: 'events', value: false })
-      } catch (error) {
-        dispatch({ type: 'set_loading', key: 'events', value: false })
-      }
-
-      try {
-        // Reload social hubs with 1 minute cache, but force refresh on page load
-        dispatch({ type: 'set_loading', key: 'socialHubs', value: true })
-        const socialHubs = await apiUtils.getAllSocialHubs(undefined, forceRefresh)
-        // Filter out inactive venues and sort by average rating (highest first) for popular venues display
-        const activeSocialHubs = socialHubs.filter(hub => hub.is_active !== false)
-        const sortedSocialHubs = activeSocialHubs.sort((a, b) => {
-          const ratingA = a.average_rating || 0
-          const ratingB = b.average_rating || 0
-          return ratingB - ratingA
-        })
-        dispatch({ type: 'set_social_hubs', socialHubs: sortedSocialHubs })
-        dispatch({ type: 'set_loading', key: 'socialHubs', value: false })
-      } catch (error) {
-        dispatch({ type: 'set_loading', key: 'socialHubs', value: false })
-      }
-
-      // Event categories are loaded by apiStore, no need to reload them here
-    }
-
-    // Always force refresh when visiting home page (bypasses cache)
-    // Cache will be used for subsequent requests within 1 minute
-    refreshData(true)
-  }, [location.pathname, dispatch])
+  const popularVenues = useMemo(() => {
+    return (state.socialHubs || [])
+      .filter(hub => hub.is_active !== false)
+      .slice(0, 8)
+  }, [state.socialHubs])
 
   // Default categories order as specified
   const defaultCategoriesOrder = [
@@ -323,7 +284,7 @@ export default function HomePage() {
       </section>
 
       {/* Popular Venues */}
-      {state.socialHubs && state.socialHubs.length > 0 && (
+      {popularVenues.length > 0 && (
         <section className="space-y-4 md:space-y-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -339,7 +300,7 @@ export default function HomePage() {
           </div>
           
           <div className="flex gap-3 md:gap-4 overflow-x-auto pb-4 snap-x snap-mandatory [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {(state.socialHubs || []).slice(0, 8).map(hub => (
+            {popularVenues.map(hub => (
               <div key={hub.id} className="min-w-[280px] sm:min-w-[320px] md:min-w-[360px] snap-start flex-shrink-0">
                 <SocialHubCard hub={hub} variant="default" />
               </div>

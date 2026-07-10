@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.zoneco.funzone",
+      "sha256_cert_fingerprints": [
+        "C2754A4DB11329295EFF0E207AD509630EC3F2CCDBB999632EDDD7A3BD3F4B36",
+        "REPLACE_WITH_RELEASE_SIGNING_CERT_SHA256_FINGERPRINT"
+      ]
+    }
+  }
+]

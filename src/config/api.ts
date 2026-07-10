@@ -38,6 +38,7 @@ export const API_CONFIG = {
   
   // Default pagination
   DEFAULT_PAGE_SIZE: 20,
+  BULK_FETCH_PAGE_SIZE: 100,
   
   // Request timeout (ms)
   REQUEST_TIMEOUT: 10000,

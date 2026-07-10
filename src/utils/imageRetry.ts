@@ -2,6 +2,7 @@
  * Image loading utility with retry logic
  * Retries loading an image up to a specified number of times before giving up
  */
+import { normalizeImageUrl } from './capacitorImageUtils'
 
 /**
  * Get a random default venue placeholder image
@@ -114,10 +115,9 @@ export function handleImageErrorWithRetry(
   // Increment retry count
   img.dataset.retryCount = String(retryCount + 1)
   
-  // Retry after delay - try original source with cache busting
+  // Retry after delay - use normalizeImageUrl for Capacitor cache-busting
   setTimeout(() => {
-    const separator = originalSrc.includes('?') ? '&' : '?'
-    img.src = originalSrc + separator + `retry=${retryCount + 1}&t=${Date.now()}`
+    img.src = normalizeImageUrl(originalSrc) + (originalSrc.includes('?') ? '&' : '?') + `retry=${retryCount + 1}&t=${Date.now()}`
   }, retryDelay)
 }
 

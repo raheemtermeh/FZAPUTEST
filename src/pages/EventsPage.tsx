@@ -8,6 +8,7 @@ import BackButton from '../components/BackButton'
 import { useLanguage } from '../contexts/LanguageContext'
 import { formatPersianNumber } from '../utils/persianNumbers'
 import { filterEventsWithOpenTicketSales, filterEventsNotSoldOut } from '../utils/eventStatusUpdater'
+import { getCurrentPosition, isGeolocationSupported } from '../utils/geolocation'
 
 // Helper function to calculate distance between two coordinates (Haversine formula)
 function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -52,20 +53,23 @@ export default function EventsPage() {
 
   // Get user location for "Near you" sorting
   useEffect(() => {
-    if (navigator.geolocation && sortBy === 'near-you' && !userLocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          setUserLocation({
-            lat: position.coords.latitude,
-            lon: position.coords.longitude
-          })
-        },
-        (error) => {
-          console.log('Geolocation error:', error)
-          // Default to Tehran if geolocation fails
-          setUserLocation({ lat: 35.6892, lon: 51.3890 })
-        }
-      )
+    if (sortBy !== 'near-you' || userLocation || !isGeolocationSupported()) return
+
+    let cancelled = false
+
+    getCurrentPosition()
+      .then(({ latitude, longitude }) => {
+        if (cancelled) return
+        setUserLocation({ lat: latitude, lon: longitude })
+      })
+      .catch((error) => {
+        console.log('Geolocation error:', error)
+        if (cancelled) return
+        setUserLocation({ lat: 35.6892, lon: 51.3890 })
+      })
+
+    return () => {
+      cancelled = true
     }
   }, [sortBy, userLocation])
 

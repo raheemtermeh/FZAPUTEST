@@ -241,8 +241,34 @@ export function useAuth() {
       })
 
       if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.error || 'Failed to send verification code')
+        const contentType = response.headers.get('content-type')
+        const isJson = contentType?.includes('application/json') ?? false
+        let errorData: any = {}
+        
+        if (isJson) {
+          try {
+            errorData = await response.json()
+          } catch (e) {
+            // If JSON parsing fails, use status text
+          }
+        } else {
+          const text = await response.text()
+          if (text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) {
+            throw new Error(`Server returned HTML instead of JSON (Status: ${response.status}). The endpoint may not exist or there's a server error.`)
+          }
+        }
+        
+        throw new Error(errorData.error || errorData.detail || errorData.message || `Failed to send verification code (Status: ${response.status})`)
+      }
+
+      const contentType = response.headers.get('content-type')
+      const isJson = contentType?.includes('application/json') ?? false
+      
+      if (!isJson) {
+        const text = await response.text()
+        if (text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) {
+          throw new Error(`Server returned HTML instead of JSON. The endpoint may not exist or there's a server error.`)
+        }
       }
 
       return await response.json()
@@ -269,8 +295,34 @@ export function useAuth() {
       })
 
       if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.error || 'Failed to verify phone number')
+        const contentType = response.headers.get('content-type')
+        const isJson = contentType?.includes('application/json') ?? false
+        let errorData: any = {}
+        
+        if (isJson) {
+          try {
+            errorData = await response.json()
+          } catch (e) {
+            // If JSON parsing fails, use status text
+          }
+        } else {
+          const text = await response.text()
+          if (text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) {
+            throw new Error(`Server returned HTML instead of JSON (Status: ${response.status}). The endpoint may not exist or there's a server error.`)
+          }
+        }
+        
+        throw new Error(errorData.error || errorData.detail || errorData.message || `Failed to verify phone number (Status: ${response.status})`)
+      }
+
+      const contentType = response.headers.get('content-type')
+      const isJson = contentType?.includes('application/json') ?? false
+      
+      if (!isJson) {
+        const text = await response.text()
+        if (text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) {
+          throw new Error(`Server returned HTML instead of JSON. The endpoint may not exist or there's a server error.`)
+        }
       }
 
       const authData = await response.json()
@@ -294,11 +346,28 @@ export function useAuth() {
         },
       })
       if (customerResponse.ok) {
-        const customerData = await customerResponse.json()
-        setUser(customerData)
-        setIsAuthenticated(true)
-        // Also update the store's authentication state
-        dispatch({ type: 'login', customer: customerData })
+        const contentType = customerResponse.headers.get('content-type')
+        const isJson = contentType?.includes('application/json') ?? false
+        
+        if (!isJson) {
+          const text = await customerResponse.text()
+          if (text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) {
+            console.warn('Server returned HTML instead of JSON when fetching customer profile')
+            // Continue without setting user data
+            return authData
+          }
+        }
+        
+        try {
+          const customerData = await customerResponse.json()
+          setUser(customerData)
+          setIsAuthenticated(true)
+          // Also update the store's authentication state
+          dispatch({ type: 'login', customer: customerData })
+        } catch (e) {
+          console.error('Failed to parse customer data:', e)
+          // Continue without setting user data
+        }
       }
 
       return authData
@@ -332,8 +401,34 @@ export function useAuth() {
       })
 
       if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.error || 'Failed to complete profile')
+        const contentType = response.headers.get('content-type')
+        const isJson = contentType?.includes('application/json') ?? false
+        let errorData: any = {}
+        
+        if (isJson) {
+          try {
+            errorData = await response.json()
+          } catch (e) {
+            // If JSON parsing fails, use status text
+          }
+        } else {
+          const text = await response.text()
+          if (text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) {
+            throw new Error(`Server returned HTML instead of JSON (Status: ${response.status}). The endpoint may not exist or there's a server error.`)
+          }
+        }
+        
+        throw new Error(errorData.error || errorData.detail || errorData.message || `Failed to complete profile (Status: ${response.status})`)
+      }
+
+      const contentType = response.headers.get('content-type')
+      const isJson = contentType?.includes('application/json') ?? false
+      
+      if (!isJson) {
+        const text = await response.text()
+        if (text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) {
+          throw new Error(`Server returned HTML instead of JSON. The endpoint may not exist or there's a server error.`)
+        }
       }
 
       const profileData = await response.json()
@@ -353,11 +448,28 @@ export function useAuth() {
         },
       })
       if (customerResponse.ok) {
-        const customerData = await customerResponse.json()
-        setUser(customerData)
-        setIsAuthenticated(true)
-        // Also update the store's authentication state
-        dispatch({ type: 'login', customer: customerData })
+        const contentType = customerResponse.headers.get('content-type')
+        const isJson = contentType?.includes('application/json') ?? false
+        
+        if (!isJson) {
+          const text = await customerResponse.text()
+          if (text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) {
+            console.warn('Server returned HTML instead of JSON when fetching customer profile')
+            // Continue without setting user data
+            return profileData
+          }
+        }
+        
+        try {
+          const customerData = await customerResponse.json()
+          setUser(customerData)
+          setIsAuthenticated(true)
+          // Also update the store's authentication state
+          dispatch({ type: 'login', customer: customerData })
+        } catch (e) {
+          console.error('Failed to parse customer data:', e)
+          // Continue without setting user data
+        }
       }
 
       return profileData

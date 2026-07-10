@@ -15,6 +15,7 @@ import { formatPersianNumber, formatPersianCurrency, formatNumber, formatCurrenc
 import { formatSolarHijriDate } from '../utils/solarHijriCalendar'
 import { toggleFavoriteWithBackend } from '../utils/favoriteUtils'
 import { handleImageErrorWithRetry, getDefaultVenueImage } from '../utils/imageRetry'
+import { normalizeImageUrl } from '../utils/capacitorImageUtils'
 import { filterEventsWithOpenTicketSales, isTicketSalesClosed, shouldShowEventAsCompleted, shouldShowEventAsCancelled, isEventSoldOut } from '../utils/eventStatusUpdater'
 
 export default function VenueDetailPage() {
@@ -49,12 +50,19 @@ export default function VenueDetailPage() {
         // OPTIMIZED: Single batch API call instead of 4 separate calls
         const batchResponse = await apiService.socialHubs.getWithRelated(id)
         
-        // Set all data from single response
+        // Set all data from single response.
+        // Keep this venue's events in local state only; overwriting the global
+        // events list with a venue-scoped subset makes other screens look empty
+        // and forces them to re-download the full catalog.
         setVenueData(batchResponse.social_hub)
         setVenueEvents(batchResponse.events)
-        dispatch({ type: 'set_events', events: batchResponse.events })
-        dispatch({ type: 'set_comments', comments: batchResponse.comments })
-        dispatch({ type: 'set_ratings', ratings: batchResponse.ratings })
+        dispatch({
+          type: 'set_venue_related',
+          socialHubId: id,
+          comments: batchResponse.comments,
+          ratings: batchResponse.ratings,
+        })
+        dispatch({ type: 'update_social_hub', socialHub: batchResponse.social_hub })
         
       } catch (err) {
         console.error('Failed to fetch venue data:', err)
@@ -71,7 +79,9 @@ export default function VenueDetailPage() {
     }
     
     fetchVenueData()
-  }, [id, dispatch, state.socialHubs])
+    // Only refetch when the venue id changes; depending on state.socialHubs
+    // would re-run this batch request whenever the global hub list updates.
+  }, [id, dispatch])
   
   // Reset photos section index when switching to photos tab
   useEffect(() => {
@@ -80,7 +90,15 @@ export default function VenueDetailPage() {
     }
   }, [activeTab])
   
-  const hub = venueData || state.socialHubs.find(h => h.id === id)
+  const hubFromStore = state.socialHubs.find(h => h.id === id)
+  const baseHub = venueData || hubFromStore
+  const hub = baseHub && hubFromStore
+    ? {
+        ...baseHub,
+        average_rating: hubFromStore.average_rating ?? baseHub.average_rating,
+        events_count: hubFromStore.events_count ?? baseHub.events_count,
+      }
+    : baseHub
   const hubEvents = venueEvents.length > 0 ? venueEvents : state.events.filter(e => e.social_hub?.id === id)
   const isFavorite = state.favorites.includes(id || '')
   
@@ -92,14 +110,14 @@ export default function VenueDetailPage() {
   const getVenueImages = () => {
     const images = []
     
-    // Add main image if available
+    // Add main image if available (normalize for Capacitor cache-busting)
     if (hub?.image_url) {
-      images.push(hub.image_url)
+      images.push(normalizeImageUrl(hub.image_url))
     }
     
     // Add gallery images if available
     if (hub?.gallery_images && Array.isArray(hub.gallery_images)) {
-      images.push(...hub.gallery_images)
+      images.push(...hub.gallery_images.map((url: string) => normalizeImageUrl(url)))
     }
 
     // Ensure menu images never appear inside the venue photo gallery
@@ -491,7 +509,7 @@ export default function VenueDetailPage() {
           onTouchEnd={handleTouchEnd}
         >
           <img 
-            src={venueImages[selectedImageIndex] || getDefaultVenueImage(hub?.id)} 
+            src={normalizeImageUrl(venueImages[selectedImageIndex] || getDefaultVenueImage(hub?.id))} 
             alt={hub.name} 
             className="w-full h-48 sm:h-56 md:h-64 lg:h-80 object-cover select-none"
             draggable={false}
@@ -897,7 +915,7 @@ export default function VenueDetailPage() {
                     className="relative aspect-[4/3] rounded-lg overflow-hidden bg-slate-800/40 border border-slate-700/60 hover:border-purple-500/60 transition-all duration-200 hover:scale-105 group"
                   >
                     <img 
-                      src={imageUrl || getDefaultVenueImage(hub?.id)} 
+                      src={normalizeImageUrl(imageUrl || getDefaultVenueImage(hub?.id))} 
                       className="w-full h-full object-cover" 
                       alt={`Venue photo ${index + 1}`}
                       data-original-src={imageUrl || getDefaultVenueImage(hub?.id)}
@@ -1125,7 +1143,7 @@ export default function VenueDetailPage() {
             </>
           )}
           <img
-            src={venueImages[fullScreenImageIndex] || getDefaultVenueImage(hub?.id)}
+            src={normalizeImageUrl(venueImages[fullScreenImageIndex] || getDefaultVenueImage(hub?.id))}
             alt={`Venue photo ${fullScreenImageIndex + 1}`}
             onClick={(e) => e.stopPropagation()}
             className="max-w-[95vw] max-h-[85vh] object-contain rounded-xl shadow-2xl select-none"

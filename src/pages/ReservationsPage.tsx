@@ -11,6 +11,7 @@ import { formatNumber, formatCurrency, formatDate, formatTimeRange24 } from '../
 import { apiClient } from '../services/apiClient'
 import { apiService } from '../services/api'
 import { getCorrectEventStatus } from '../utils/eventStatusUpdater'
+import { normalizeImageUrl } from '../utils/capacitorImageUtils'
 
 // Helper function to format time range in 24-hour format
 function formatTimeRangeHelper(startTime: string, endTime: string, language: string): string {
@@ -51,16 +52,18 @@ export default function ReservationsPage() {
 
   // Load reservations when page loads, user changes, or location changes
   useEffect(() => {
-    const loadReservations = async () => {
+    const loadReservations = async (forceRefresh = false) => {
       if (!state.auth.user) return
 
       try {
         const accessToken = localStorage.getItem('access_token')
         if (!accessToken) return
 
-        const data = await apiClient.get(`reservations/?customer_id=${state.auth.user.id}`)
-        if (data && data.results) {
-          console.log('Loaded reservations in ReservationsPage:', data.results)
+        const data = await apiService.reservations.list(
+          { customer_id: state.auth.user.id },
+          forceRefresh ? { enabled: false } : undefined
+        )
+        if (data?.results) {
           dispatch({ type: 'set_reservations', reservations: data.results })
         }
       } catch (error) {
@@ -74,14 +77,14 @@ export default function ReservationsPage() {
     // Also refresh when page becomes visible (user returns from payment)
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible' && state.auth.user) {
-        loadReservations()
+        loadReservations(true)
       }
     }
 
     // Refresh when window gains focus (user returns from another tab/window)
     const handleFocus = () => {
       if (state.auth.user) {
-        loadReservations()
+        loadReservations(true)
       }
     }
 
@@ -283,7 +286,7 @@ export default function ReservationsPage() {
                   <div className="w-full h-32 rounded-lg bg-slate-800 flex-shrink-0 overflow-hidden">
                     {reservation.event?.image_url || reservation.event?.gallery_image_urls?.[0] || reservation.event?.social_hub?.image_url ? (
                       <img
-                        src={reservation.event?.image_url || reservation.event?.gallery_image_urls?.[0] || reservation.event?.social_hub?.image_url}
+                        src={normalizeImageUrl(reservation.event?.image_url || reservation.event?.gallery_image_urls?.[0] || reservation.event?.social_hub?.image_url)}
                         alt={reservation.event?.name || 'Event'}
                         className="w-full h-full object-cover"
                       />
@@ -471,7 +474,7 @@ export default function ReservationsPage() {
                   <div className="w-24 h-24 lg:w-28 lg:h-28 rounded-lg bg-slate-800 flex-shrink-0 overflow-hidden">
                     {reservation.event?.image_url || reservation.event?.gallery_image_urls?.[0] || reservation.event?.social_hub?.image_url ? (
                       <img
-                        src={reservation.event?.image_url || reservation.event?.gallery_image_urls?.[0] || reservation.event?.social_hub?.image_url}
+                        src={normalizeImageUrl(reservation.event?.image_url || reservation.event?.gallery_image_urls?.[0] || reservation.event?.social_hub?.image_url)}
                         alt={reservation.event?.name || 'Event'}
                         className="w-full h-full object-cover"
                       />

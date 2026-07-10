@@ -6,6 +6,10 @@ import { useLanguage } from '../contexts/LanguageContext'
 import { formatPersianCurrency, formatPersianNumber, toPersianNumbers, formatCountdown, formatCurrency } from '../utils/persianNumbers'
 import { apiClient } from '../services/apiClient'
 import { getDefaultVenueImage } from '../utils/imageRetry'
+import { normalizeImageUrl } from '../utils/capacitorImageUtils'
+import { openPaymentGateway, getPaymentRequestMetadata } from '../utils/payment'
+
+type CartPaymentMethod = 'wallet' | 'zarinpal'
 
 // Simple in-memory cache for wallet balance to avoid
 // calling the balance API more than once every 3 seconds
@@ -23,7 +27,7 @@ export default function CartPage() {
   const [showSuccessModal, setShowSuccessModal] = useState(false)
   const [reservedEvent, setReservedEvent] = useState<any>(null)
   const [timeRemaining, setTimeRemaining] = useState<number>(0)
-  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'direct'>('direct')
+  const [paymentMethod, setPaymentMethod] = useState<CartPaymentMethod>('zarinpal')
   const [walletBalance, setWalletBalance] = useState(state.auth.user?.balance || 0)
   const [isLoadingBalance, setIsLoadingBalance] = useState(false)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
@@ -116,54 +120,121 @@ export default function CartPage() {
 
   // Fetch wallet balance when component mounts or user changes
   useEffect(() => {
-    if (state.auth.user) {
-      fetchWalletBalance()
-    }
-  }, [state.auth.user])
+    const user = state.auth.user
+    if (!user?.id) return
 
-  const fetchWalletBalance = async () => {
-    if (!state.auth.user) return
+    let cancelled = false
 
-    // Use cached balance if it is fresh (younger than 3 seconds)
-    const now = Date.now()
-    if (walletBalanceCache && now - walletBalanceCache.timestamp < 3000) {
-      setWalletBalance(walletBalanceCache.value)
-      // Also keep the global store in sync
-      dispatch({
-        type: 'login',
-        customer: { ...state.auth.user, balance: walletBalanceCache.value }
-      })
-      return
-    }
-
-    try {
-      setIsLoadingBalance(true)
-      const response = await apiClient.get<{ balance: number }>(
-        '/customers/wallet/balance/',
-        undefined,
-        { enabled: false }
-      )
-      if (response.balance !== undefined) {
-        // Update state
-        setWalletBalance(response.balance)
-
-        // Update 3-second cache
-        walletBalanceCache = {
-          value: response.balance,
-          timestamp: Date.now()
-        }
-
-        // Update user balance in store
+    const applyBalance = (balance: number) => {
+      if (cancelled) return
+      setWalletBalance(balance)
+      if (user.balance !== balance) {
         dispatch({
           type: 'login',
-          customer: { ...state.auth.user, balance: response.balance }
+          customer: { ...user, balance },
         })
       }
-    } catch (err) {
-      console.error('Error fetching balance:', err)
-    } finally {
-      setIsLoadingBalance(false)
     }
+
+    const loadWalletBalance = async () => {
+      const now = Date.now()
+      if (walletBalanceCache && now - walletBalanceCache.timestamp < 3000) {
+        applyBalance(walletBalanceCache.value)
+        return
+      }
+
+      try {
+        setIsLoadingBalance(true)
+        const response = await apiClient.get<{ balance: number }>(
+          '/customers/wallet/balance/',
+          undefined,
+          { enabled: false }
+        )
+        if (response.balance !== undefined) {
+          walletBalanceCache = {
+            value: response.balance,
+            timestamp: Date.now(),
+          }
+          applyBalance(response.balance)
+        }
+      } catch (err) {
+        console.error('Error fetching balance:', err)
+      } finally {
+        if (!cancelled) {
+          setIsLoadingBalance(false)
+        }
+      }
+    }
+
+    loadWalletBalance()
+
+    return () => {
+      cancelled = true
+    }
+  }, [state.auth.user?.id, dispatch])
+
+  const submitCartReservation = async (cartItem: any): Promise<'gateway' | 'confirmed'> => {
+    if (!state.auth.user) {
+      throw new Error('User not authenticated')
+    }
+
+    const totalAmount = cartItem.event.price * cartItem.numberOfPeople
+    const isGatewayPayment = paymentMethod === 'zarinpal'
+
+    const reservationData = {
+      event: cartItem.event.id,
+      customer: state.auth.user.id,
+      number_of_people: cartItem.numberOfPeople,
+      total_amount: totalAmount,
+      payment_method: paymentMethod,
+      status: isGatewayPayment ? 'pending' as const : 'confirmed' as const,
+      reservation_date: new Date().toISOString(),
+      ...getPaymentRequestMetadata(),
+    }
+
+    const newReservation = await apiClient.post<{
+      reservation_id?: string
+      payment_id?: string
+      payment_url?: string
+      total_amount?: number
+    }>('reservations/', reservationData)
+
+    if (isGatewayPayment && newReservation.payment_url) {
+      sessionStorage.setItem(
+        'pendingReservation',
+        JSON.stringify({
+          reservationId: newReservation.reservation_id,
+          paymentId: newReservation.payment_id,
+          eventId: cartItem.event.id,
+          cartItemId: cartItem.id,
+          returnTo: '/cart',
+        })
+      )
+
+      dispatch({ type: 'remove_from_cart', cartItemId: cartItem.id })
+      await openPaymentGateway(newReservation.payment_url)
+      return 'gateway'
+    }
+
+    if (paymentMethod === 'wallet') {
+      const newBalance = walletBalance - totalAmount
+      setWalletBalance(newBalance)
+      dispatch({
+        type: 'login',
+        customer: { ...state.auth.user, balance: newBalance },
+      })
+    }
+
+    dispatch({ type: 'remove_from_cart', cartItemId: cartItem.id })
+    dispatch({
+      type: 'reserve',
+      eventId: cartItem.event.id,
+      customerId: state.auth.user.id,
+      numberOfPeople: cartItem.numberOfPeople,
+      status: 'confirmed',
+    })
+
+    return 'confirmed'
   }
 
   const handleDirectReserve = async (cartItem: any) => {
@@ -188,44 +259,11 @@ export default function CartPage() {
     setIsReserving(cartItem.id)
     
     try {
-      // Create reservation via API
-      const reservationData = {
-        event: cartItem.event.id,
-        customer: state.auth.user.id,
-        number_of_people: cartItem.numberOfPeople,
-        total_amount: totalAmount,
-        payment_method: paymentMethod,
-        status: 'confirmed' as const,
-        reservation_date: new Date().toISOString()
+      const result = await submitCartReservation(cartItem)
+      if (result === 'gateway') {
+        return
       }
-      
-      const newReservation = await apiClient.post('reservations/', reservationData)
-      
-      // Update wallet balance if paid by wallet
-      if (paymentMethod === 'wallet') {
-        const newBalance = walletBalance - totalAmount
-        setWalletBalance(newBalance)
-        dispatch({
-          type: 'login',
-          customer: { ...state.auth.user, balance: newBalance }
-        })
-      }
-      
-      // Remove from cart since it's now a confirmed reservation
-      dispatch({
-        type: 'remove_from_cart',
-        cartItemId: cartItem.id
-      })
-      
-      // Update local state with confirmed status
-      dispatch({
-        type: 'reserve',
-        eventId: cartItem.event.id,
-        customerId: state.auth.user.id,
-        numberOfPeople: cartItem.numberOfPeople,
-        status: 'confirmed'
-      })
-      
+
       setReservedEvent(cartItem.event)
       setShowSuccessModal(true)
     } catch (error) {
@@ -274,39 +312,30 @@ export default function CartPage() {
     setIsReserving('bulk')
     
     try {
-      const confirmedReservations = []
-      const errors = []
+      if (paymentMethod === 'zarinpal' && allCartItems.length > 1) {
+        const result = await submitCartReservation(allCartItems[0])
+        if (result === 'gateway') {
+          dispatch({
+            type: 'show_notification',
+            message:
+              t('payment.payRemainingFromCart') ||
+              'Complete this payment, then confirm the remaining cart items separately.',
+            notificationType: 'info',
+          })
+        }
+        return
+      }
 
-      // Process all reservations
+      const confirmedReservations: any[] = []
+      const errors: string[] = []
+
       for (const cartItem of allCartItems) {
         try {
-          const reservationData = {
-            event: cartItem.event.id,
-            customer: state.auth.user.id,
-            number_of_people: cartItem.numberOfPeople,
-            total_amount: cartItem.totalPrice,
-            payment_method: paymentMethod,
-            status: 'confirmed' as const,
-            reservation_date: new Date().toISOString()
+          const result = await submitCartReservation(cartItem)
+          if (result === 'gateway') {
+            return
           }
-          
-          const newReservation = await apiClient.post('reservations/', reservationData)
-          confirmedReservations.push(newReservation)
-          
-          // Remove from cart since it's now a confirmed reservation
-          dispatch({
-            type: 'remove_from_cart',
-            cartItemId: cartItem.id
-          })
-          
-          // Update local state with confirmed status
-          dispatch({
-            type: 'reserve',
-            eventId: cartItem.event.id,
-            customerId: state.auth.user.id,
-            numberOfPeople: cartItem.numberOfPeople,
-            status: 'confirmed'
-          })
+          confirmedReservations.push(cartItem.event)
         } catch (error) {
           console.error(`Failed to create reservation for ${cartItem.event.name}:`, error)
           const errorMessage = error instanceof Error ? error.message : 'Unknown error'
@@ -316,17 +345,6 @@ export default function CartPage() {
             errors.push(`${cartItem.event.name}: ${errorMessage}`)
           }
         }
-      }
-
-      // Update wallet balance if paid by wallet
-      if (paymentMethod === 'wallet' && confirmedReservations.length > 0) {
-        const totalPaid = confirmedReservations.reduce((sum, res) => sum + (res.total_amount || 0), 0)
-        const newBalance = walletBalance - totalPaid
-        setWalletBalance(newBalance)
-        dispatch({
-          type: 'login',
-          customer: { ...state.auth.user, balance: newBalance }
-        })
       }
 
       if (confirmedReservations.length > 0) {
@@ -451,7 +469,7 @@ export default function CartPage() {
                         <div className="flex items-start gap-4">
                           <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg bg-slate-800 flex-shrink-0 overflow-hidden">
                             <img
-                              src={cartItem.event.social_hub?.image_url || getDefaultVenueImage(cartItem.event.social_hub?.id)}
+                              src={normalizeImageUrl(cartItem.event.social_hub?.image_url || getDefaultVenueImage(cartItem.event.social_hub?.id))}
                               alt={cartItem.event.name}
                               className="w-full h-full object-cover"
                               onError={(e) => {
@@ -513,7 +531,7 @@ export default function CartPage() {
                     <div className="flex items-start gap-4">
                       <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg bg-slate-800 flex-shrink-0 overflow-hidden">
                         <img
-                          src={cartItem.event.social_hub?.image_url || getDefaultVenueImage(cartItem.event.social_hub?.id)}
+                          src={normalizeImageUrl(cartItem.event.social_hub?.image_url || getDefaultVenueImage(cartItem.event.social_hub?.id))}
                           alt={cartItem.event.name}
                           className="w-full h-full object-cover"
                           onError={(e) => {
@@ -633,9 +651,9 @@ export default function CartPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setPaymentMethod('direct')}
+                        onClick={() => setPaymentMethod('zarinpal')}
                         className={`p-4 rounded-xl border-2 transition-all ${
-                          paymentMethod === 'direct'
+                          paymentMethod === 'zarinpal'
                             ? 'border-purple-500 bg-purple-500/20'
                             : 'border-slate-700 bg-slate-800/40 hover:border-slate-600'
                         }`}

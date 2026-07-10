@@ -11,6 +11,8 @@ import { handleImageErrorWithRetry, getDefaultVenueImage } from '../utils/imageR
 import { getEventImageUrl, handleEventImageError } from '../utils/eventImageUtils'
 import { useState, useEffect, useRef } from 'react'
 import { apiClient } from '../services/apiClient'
+import { apiService } from '../services/api'
+import { openPaymentGateway, getPaymentRequestMetadata } from '../utils/payment'
 
 // Helper function to format time range in 24-hour format
 function formatTimeRangeHelper(startTime: string, endTime: string, language: Language): string {
@@ -346,7 +348,8 @@ export default function EventDetailsPage() {
         total_amount: totalAmount,
         payment_method: paymentMethod,
         status: isGatewayPayment ? 'pending' as const : 'confirmed' as const,
-        reservation_date: new Date().toISOString()
+        reservation_date: new Date().toISOString(),
+        ...getPaymentRequestMetadata(),
       }
       
       const newReservation = await apiClient.post('reservations/', reservationData)
@@ -359,7 +362,7 @@ export default function EventDetailsPage() {
           eventId: eventData.id,
         }))
 
-        window.location.href = newReservation.payment_url
+        await openPaymentGateway(newReservation.payment_url)
         return
       }
       
@@ -438,32 +441,54 @@ export default function EventDetailsPage() {
 
   // Fetch event data from API
   useEffect(() => {
+    if (!id) return
+
+    const existingEvent = state.events.find(x => x.id === id) || events.find(x => x.id === id)
+    if (existingEvent) {
+      setEventData(existingEvent as unknown as EventData)
+      setLoading(false)
+    }
+
+    let cancelled = false
+
     const fetchEventData = async () => {
-      if (!id) return
-      
       try {
-        setLoading(true)
+        if (!existingEvent) {
+          setLoading(true)
+        }
         setError(null)
-        
-        // Try to get from API first
-        const data = await apiClient.get(`events/${id}/`) as EventData
-        setEventData(data)
+
+        const data = await apiService.events.get(id) as EventData
+        if (!cancelled) {
+          setEventData(data)
+        }
       } catch (err) {
         console.error('Failed to fetch event data:', err)
-        setError('Failed to load event data')
-        
-        // Fallback to existing data
-        const fallbackEvent = state.events.find(x => x.id === id) || events.find(x => x.id === id)
-        if (fallbackEvent) {
-          setEventData(fallbackEvent as unknown as EventData)
+        if (!cancelled) {
+          setError('Failed to load event data')
+
+          if (!existingEvent) {
+            const fallbackEvent = state.events.find(x => x.id === id) || events.find(x => x.id === id)
+            if (fallbackEvent) {
+              setEventData(fallbackEvent as unknown as EventData)
+            }
+          }
         }
       } finally {
-        setLoading(false)
+        if (!cancelled) {
+          setLoading(false)
+        }
       }
     }
-    
+
     fetchEventData()
-  }, [id, state.events])
+
+    return () => {
+      cancelled = true
+    }
+    // Only refetch when the event id changes; depending on state.events would
+    // re-issue this request every time the global catalog updates.
+  }, [id])
   
   if (loading) {
     return (
@@ -910,8 +935,11 @@ export default function EventDetailsPage() {
       )}
 
       {/* Action Button */}
-      <div className="h-20 sm:h-24 md:h-28"/>
-      <div className="fixed bottom-24 sm:bottom-28 md:bottom-32 left-0 right-0 z-30">
+      <div style={{ height: 'calc(var(--app-footer-height, 0px) + 7rem)' }} />
+      <div
+        className="fixed left-0 right-0 z-30"
+        style={{ bottom: 'calc(var(--app-footer-height, 0px) + 0.5rem)' }}
+      >
         <div className="max-w-xs sm:max-w-sm md:max-w-md lg:max-w-2xl xl:max-w-4xl 2xl:max-w-6xl mx-auto px-3 sm:px-4 md:px-6">
           <div className="flex items-center gap-3">
             {/* People Counter */}

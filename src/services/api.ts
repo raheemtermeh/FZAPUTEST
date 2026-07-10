@@ -349,10 +349,10 @@ export const apiService = {
 
   // Reservations
   reservations: {
-    list: (params?: Record<string, any>) => 
+    list: (params?: Record<string, any>, cacheOptions?: { ttl?: number; enabled?: boolean }) => 
       apiClient.get<ApiResponse<Reservation>>('/reservations/', params, {
-        enabled: true,
-        ttl: 2 * 60 * 1000, // 2 minutes (reservations change frequently)
+        enabled: cacheOptions?.enabled !== false,
+        ttl: cacheOptions?.ttl ?? 2 * 60 * 1000, // 2 minutes (reservations change frequently)
         tags: ['reservations', 'reservations_list'],
       }),
     
@@ -507,41 +507,67 @@ export const apiService = {
 }
 
 // Helper function to fetch all pages of data
-const fetchAllPages = async <T>(listFunction: (params?: Record<string, any>) => Promise<ApiResponse<T>>, params?: Record<string, any>): Promise<T[]> => {
+const fetchAllPages = async <T>(
+  listFunction: (params?: Record<string, any>) => Promise<ApiResponse<T>>,
+  params?: Record<string, any>
+): Promise<T[]> => {
   const allResults: T[] = []
-  let nextUrl: string | undefined = undefined
+  const pageSize = API_CONFIG.BULK_FETCH_PAGE_SIZE
   let page = 1
-  
-  do {
+  let hasMore = true
+
+  while (hasMore) {
     try {
-      const response = await listFunction({ ...params, page })
+      const response = await listFunction({ ...params, page, page_size: pageSize })
       allResults.push(...response.results)
-      nextUrl = response.next
+      hasMore = Boolean(response.next)
       page++
     } catch (error) {
       console.error('Error fetching page:', error)
       break
     }
-  } while (nextUrl)
-  
+  }
+
   return allResults
+}
+
+// In-flight deduplication for bulk catalog fetches
+const inFlightRequests = new Map<string, Promise<unknown>>()
+
+const dedupeRequest = <T>(key: string, fetcher: () => Promise<T>): Promise<T> => {
+  const existing = inFlightRequests.get(key)
+  if (existing) {
+    return existing as Promise<T>
+  }
+
+  const promise = fetcher().finally(() => {
+    inFlightRequests.delete(key)
+  })
+  inFlightRequests.set(key, promise)
+  return promise
 }
 
 // Utility functions for common operations
 export const apiUtils = {
   // Get all events (all pages) with automatic status updates
   getAllEvents: async (params?: Record<string, any>, forceRefresh?: boolean) => {
-    const cacheOptions = forceRefresh ? { enabled: false } : { ttl: 1 * 60 * 1000 } // 1 minute for home page
-    const listFunction = (p?: Record<string, any>) => apiService.events.list(p, cacheOptions)
-    const events = await fetchAllPages(listFunction, params)
-    return updateEventsStatus(events)
+    const cacheKey = `all_events_${JSON.stringify(params || {})}_${forceRefresh ? 'refresh' : 'cached'}`
+    return dedupeRequest(cacheKey, async () => {
+      const cacheOptions = forceRefresh ? { enabled: false } : { ttl: 1 * 60 * 1000 }
+      const listFunction = (p?: Record<string, any>) => apiService.events.list(p, cacheOptions)
+      const events = await fetchAllPages(listFunction, params)
+      return updateEventsStatus(events)
+    })
   },
 
   // Get all social hubs (all pages)
   getAllSocialHubs: (params?: Record<string, any>, forceRefresh?: boolean) => {
-    const cacheOptions = forceRefresh ? { enabled: false } : { ttl: 1 * 60 * 1000 } // 1 minute for home page
-    const listFunction = (p?: Record<string, any>) => apiService.socialHubs.list(p, cacheOptions)
-    return fetchAllPages(listFunction, params)
+    const cacheKey = `all_social_hubs_${JSON.stringify(params || {})}_${forceRefresh ? 'refresh' : 'cached'}`
+    return dedupeRequest(cacheKey, () => {
+      const cacheOptions = forceRefresh ? { enabled: false } : { ttl: 1 * 60 * 1000 }
+      const listFunction = (p?: Record<string, any>) => apiService.socialHubs.list(p, cacheOptions)
+      return fetchAllPages(listFunction, params)
+    })
   },
 
   // Get all event categories (all pages)

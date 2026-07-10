@@ -9,34 +9,36 @@ interface UseSocialHubsMapReturn {
   refetch: () => Promise<void>
 }
 
+const filterHubsWithLocation = (hubs: SocialHub[]) =>
+  hubs.filter(hub => hub.latitude && hub.longitude)
+
 export function useSocialHubsMap(): UseSocialHubsMapReturn {
   const { state } = useStore()
   const [socialHubs, setSocialHubs] = useState<SocialHub[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const fetchSocialHubs = useCallback(async () => {
+  const fetchSocialHubs = useCallback(async (forceNetwork = false) => {
+    const storeHubs = filterHubsWithLocation(state.socialHubs)
+    if (!forceNetwork && storeHubs.length > 0) {
+      setSocialHubs(storeHubs)
+      setLoading(false)
+      setError(null)
+      return
+    }
+
     try {
       setLoading(true)
       setError(null)
-      
-      // Get social hubs from API
-      const response = await apiService.socialHubs.list()
-      const hubsWithLocation = response.results.filter(
-        hub => hub.latitude && hub.longitude
-      )
-      
+
+      const response = await apiService.socialHubs.list({ page_size: 100 })
+      const hubsWithLocation = filterHubsWithLocation(response.results)
+
       setSocialHubs(hubsWithLocation)
-      
     } catch (err) {
       console.error('Failed to fetch social hubs:', err)
       setError('Failed to load venues')
-      
-      // Fallback to state data
-      const fallbackHubs = state.socialHubs.filter(
-        hub => hub.latitude && hub.longitude
-      )
-      setSocialHubs(fallbackHubs)
+      setSocialHubs(storeHubs)
     } finally {
       setLoading(false)
     }
@@ -50,7 +52,6 @@ export function useSocialHubsMap(): UseSocialHubsMapReturn {
     socialHubs,
     loading,
     error,
-    refetch: fetchSocialHubs
+    refetch: () => fetchSocialHubs(true),
   }
 }
-

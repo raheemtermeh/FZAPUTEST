@@ -1,6 +1,8 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
+
+type AppRouter = ReturnType<typeof createBrowserRouter>;
 import "./styles.css";
 import AppLayout from "./ui/AppLayout";
 import HomePage from "./pages/HomePage";
@@ -20,14 +22,140 @@ import MapPage from "./pages/MapPage";
 import SupportPage from "./pages/SupportPage";
 import WalletPage from "./pages/WalletPage";
 import PaymentCallbackPage from "./pages/PaymentCallbackPage";
+import PaymentAppReturnPage from "./pages/PaymentAppReturnPage";
 import RootProvider from "./ui/RootProvider";
 import { LanguageProvider } from "./contexts/LanguageContext";
 import ErrorBoundary from "./components/ErrorBoundary";
 import ScrollRestoration from "./components/ScrollRestoration";
 
+/**
+ * Wires the Android hardware back button to the in-app router so it mirrors
+ * standard mobile navigation: pressing back steps one entry back through the
+ * navigation history, and pressing back again on the home page exits the app.
+ */
+function useAndroidBackButton(router: AppRouter) {
+  useEffect(() => {
+    const isCapacitor =
+      typeof window !== "undefined" &&
+      ((window as any).Capacitor !== undefined ||
+        navigator.userAgent.includes("Capacitor"));
+
+    if (!isCapacitor) {
+      return;
+    }
+
+    let removeListener: (() => void) | undefined;
+    let cancelled = false;
+
+    import("@capacitor/app")
+      .then(({ App }) => {
+        if (cancelled) {
+          return;
+        }
+
+        const handlePromise = App.addListener("backButton", () => {
+          const pathname = router.state.location.pathname;
+          const isHome = pathname === "/" || pathname === "";
+
+          if (isHome) {
+            App.exitApp();
+            return;
+          }
+
+          const historyIndex = (window.history.state?.idx as number) ?? 0;
+          if (historyIndex > 0) {
+            router.navigate(-1);
+          } else {
+            router.navigate("/");
+          }
+        });
+
+        removeListener = () => {
+          handlePromise.then((handle) => handle.remove()).catch(() => {});
+        };
+      })
+      .catch((err) => {
+        console.warn("Failed to register Android back button handler:", err);
+      });
+
+    return () => {
+      cancelled = true;
+      removeListener?.();
+    };
+  }, [router]);
+}
+
+/**
+ * Routes incoming deep links into the in-app router for payment returns.
+ */
+function useDeepLinkRouting(router: AppRouter) {
+  useEffect(() => {
+    const isCapacitor =
+      typeof window !== "undefined" &&
+      ((window as any).Capacitor !== undefined ||
+        navigator.userAgent.includes("Capacitor"));
+
+    if (!isCapacitor) {
+      return;
+    }
+
+    let removeListener: (() => void) | undefined;
+    let cancelled = false;
+
+    const navigatePaymentReturn = (rawUrl: string) => {
+      import("./utils/payment")
+        .then(({ parsePaymentReturnUrl, closePaymentGateway }) => {
+          const target = parsePaymentReturnUrl(rawUrl);
+          if (!target) {
+            return;
+          }
+
+          closePaymentGateway().finally(() => {
+            router.navigate(target);
+          });
+        })
+        .catch((err) => {
+          console.warn("Failed to handle payment deep link:", err);
+        });
+    };
+
+    Promise.all([import("@capacitor/app"), import("./utils/payment")])
+      .then(([{ App }]) => {
+        if (cancelled) {
+          return;
+        }
+
+        App.getLaunchUrl()
+          .then((launch) => {
+            if (launch?.url) {
+              navigatePaymentReturn(launch.url);
+            }
+          })
+          .catch(() => {});
+
+        const handlePromise = App.addListener("appUrlOpen", (event) => {
+          navigatePaymentReturn(event.url);
+        });
+
+        removeListener = () => {
+          handlePromise.then((handle) => handle.remove()).catch(() => {});
+        };
+      })
+      .catch((err) => {
+        console.warn("Failed to register deep link handler:", err);
+      });
+
+    return () => {
+      cancelled = true;
+      removeListener?.();
+    };
+  }, [router]);
+}
+
 // Create a wrapper component that includes all providers
 function AppWithProviders() {
-  const router = createBrowserRouter(
+  const [router] = useState<AppRouter>(() =>
+    createBrowserRouter(
     [
       {
         path: "/",
@@ -113,6 +241,11 @@ function AppWithProviders() {
             element: <PaymentCallbackPage />,
             errorElement: <ErrorBoundary />,
           },
+          {
+            path: "payment/app-return",
+            element: <PaymentAppReturnPage />,
+            errorElement: <ErrorBoundary />,
+          },
           // Catch-all route for unmatched paths
           { path: "*", element: <HomePage />, errorElement: <ErrorBoundary /> },
         ],
@@ -166,7 +299,11 @@ function AppWithProviders() {
         v7_startTransition: true,
       },
     }
+    )
   );
+
+  useAndroidBackButton(router);
+  useDeepLinkRouting(router);
 
   return <RouterProvider router={router} />;
 }
@@ -177,37 +314,71 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   </React.StrictMode>
 );
 
-// Register service worker with forced update on each deployment (production only).
-// CACHE_NAME in sw.js uses {{BUILD_TIME}} which is replaced at Docker build time.
-// In development that placeholder is never replaced, so the cache-first SW keeps
-// serving a stale bundle. Skip registration in dev and clean up any existing
-// SW/caches so the latest code (not a cached old version) is loaded.
-if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker
-      .register("/sw.js")
-      .then((reg) => {
-        console.log("ServiceWorker registered:", reg.scope);
-        // Listen for updates and reload page when new SW is ready
-        reg.addEventListener("updatefound", () => {
-          const newWorker = reg.installing;
-          if (newWorker) {
-            newWorker.addEventListener("statechange", () => {
-              if (newWorker.state === "activated" && navigator.serviceWorker.controller) {
-                console.log("New SW activated, reloading for fresh content");
-                window.location.reload();
-              }
-            });
-          }
-        });
-      })
-      .catch((err) => console.warn("ServiceWorker registration failed:", err));
-  });
-} else if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.getRegistrations().then((regs) => {
-    regs.forEach((reg) => reg.unregister());
-  });
-  if (typeof caches !== "undefined") {
-    caches.keys().then((keys) => keys.forEach((key) => caches.delete(key)));
+// Register service worker with forced update on each deployment (production web only).
+// Inside Capacitor the bundled APK assets must not be cached by a service worker.
+const runningInCapacitor =
+  typeof window !== "undefined" &&
+  ((window as any).Capacitor !== undefined ||
+    (window as any).capacitor !== undefined ||
+    navigator.userAgent.includes("Capacitor"));
+
+const unregisterServiceWorkersAndClearCaches = () => {
+  navigator.serviceWorker
+    .getRegistrations()
+    .then((registrations) => {
+      registrations.forEach((registration) => registration.unregister());
+    })
+    .catch(() => {});
+  if ("caches" in window) {
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+      .catch(() => {});
   }
+};
+
+if ("serviceWorker" in navigator) {
+  if (runningInCapacitor || !import.meta.env.PROD) {
+    unregisterServiceWorkersAndClearCaches();
+  } else {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker
+        .register("/sw.js")
+        .then((reg) => {
+          console.log("ServiceWorker registered:", reg.scope);
+          reg.addEventListener("updatefound", () => {
+            const newWorker = reg.installing;
+            if (newWorker) {
+              newWorker.addEventListener("statechange", () => {
+                if (
+                  newWorker.state === "activated" &&
+                  navigator.serviceWorker.controller
+                ) {
+                  console.log("New SW activated, reloading for fresh content");
+                  window.location.reload();
+                }
+              });
+            }
+          });
+        })
+        .catch((err) => console.warn("ServiceWorker registration failed:", err));
+    });
+  }
+}
+
+// Clear image cache on app startup in Capacitor to prevent stale images
+if (typeof window !== "undefined") {
+  import("./utils/capacitorImageUtils")
+    .then(({ isCapacitor, clearImageCache }) => {
+      if (isCapacitor()) {
+        setTimeout(() => {
+          clearImageCache().catch((err) => {
+            console.warn("Failed to clear image cache on startup:", err);
+          });
+        }, 1000);
+      }
+    })
+    .catch((err) => {
+      console.warn("Could not load capacitor image utils:", err);
+    });
 }

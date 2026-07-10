@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useStore, useUserReservations } from '../state/apiStore'
 import { useNavigate } from 'react-router-dom'
 import { useLanguage } from '../contexts/LanguageContext'
@@ -35,27 +35,8 @@ export default function CommentForm({ eventId, socialHubId, onClose }: CommentFo
   // Use centralized event status logic for consistency
   const allCompletedEvents = state.events.filter(event => {
     if (event.social_hub?.id !== socialHubId) return false
-    
-    // Use centralized function to determine if event is completed
-    return isEventCompleted(event)
-  })
 
-  // Debug logging
-  console.log('=== COMMENT FORM DEBUG ===')
-  console.log('socialHubId:', socialHubId)
-  console.log('All events for venue:', state.events.filter(e => e.social_hub?.id === socialHubId))
-  console.log('User completed events:', userCompletedEvents)
-  console.log('All completed events:', allCompletedEvents)
-  console.log('User reservations:', userReservations)
-  
-  // Debug participant counts
-  allCompletedEvents.forEach(event => {
-    console.log(`Event "${event.name}":`, {
-      total_reserved_people: event.total_reserved_people,
-      reservations_count: event.reservations_count,
-      capacity: event.capacity,
-      minimum: event.minimum
-    })
+    return isEventCompleted(event)
   })
 
   // Use user-specific events if available, otherwise show all completed events
@@ -120,9 +101,13 @@ export default function CommentForm({ eventId, socialHubId, onClose }: CommentFo
       if (socialHubId) {
         try {
           const batchResponse = await apiService.socialHubs.getWithRelated(socialHubId)
-          dispatch({ type: 'set_events', events: batchResponse.events })
-          dispatch({ type: 'set_comments', comments: batchResponse.comments })
-          dispatch({ type: 'set_ratings', ratings: batchResponse.ratings })
+          dispatch({
+            type: 'set_venue_related',
+            socialHubId,
+            comments: batchResponse.comments,
+            ratings: batchResponse.ratings,
+          })
+          dispatch({ type: 'update_social_hub', socialHub: batchResponse.social_hub })
         } catch (error) {
           console.error('Failed to refresh venue data after comment:', error)
           // Don't fail the comment submission if refresh fails
