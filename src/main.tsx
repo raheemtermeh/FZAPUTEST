@@ -31,13 +31,7 @@ import ScrollRestoration from "./components/ScrollRestoration";
 /**
  * Wires the Android hardware back button to the in-app router so it mirrors
  * standard mobile navigation: pressing back steps one entry back through the
- * navigation history (e.g. a detail page returns to the home page), and pressing
- * back again on the home page exits the app.
- *
- * Capacitor does not navigate the WebView history on its own. Without a
- * `backButton` listener the native activity falls back to Android's default
- * `onBackPressed`, which finishes the activity and exits the whole app from any
- * screen. Registering this listener restores the expected behavior.
+ * navigation history, and pressing back again on the home page exits the app.
  */
 function useAndroidBackButton(router: AppRouter) {
   useEffect(() => {
@@ -68,9 +62,6 @@ function useAndroidBackButton(router: AppRouter) {
             return;
           }
 
-          // React Router tracks its position in `window.history.state.idx`.
-          // When there is a previous in-app entry, step back; otherwise fall
-          // back to the home page (e.g. when launched directly into a deep link).
           const historyIndex = (window.history.state?.idx as number) ?? 0;
           if (historyIndex > 0) {
             router.navigate(-1);
@@ -95,11 +86,7 @@ function useAndroidBackButton(router: AppRouter) {
 }
 
 /**
- * Routes incoming deep links into the in-app router. Payment gateways return the
- * user to `https://zoneco.org/payment/app-return?...` (Android bridge),
- * `https://zoneco.org/payment/callback?...` (verified App Link), or
- * `com.zoneco.funzone://payment/callback?...` (custom scheme). Android intent
- * filters bring the app to the foreground and Capacitor emits `appUrlOpen`.
+ * Routes incoming deep links into the in-app router for payment returns.
  */
 function useDeepLinkRouting(router: AppRouter) {
   useEffect(() => {
@@ -138,7 +125,6 @@ function useDeepLinkRouting(router: AppRouter) {
           return;
         }
 
-        // Cold start: app launched directly from a payment deep link.
         App.getLaunchUrl()
           .then((launch) => {
             if (launch?.url) {
@@ -308,11 +294,11 @@ function AppWithProviders() {
         errorElement: <ErrorBoundary />,
       },
     ],
-      {
-        future: {
-          v7_startTransition: true,
-        },
-      }
+    {
+      future: {
+        v7_startTransition: true,
+      },
+    }
     )
   );
 
@@ -328,14 +314,8 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   </React.StrictMode>
 );
 
-// In the native app the web assets are bundled inside the APK and served
-// locally, so a cache-first service worker only adds a stale-content layer that
-// stops new builds from showing. Inside Capacitor we remove any service worker
-// left over from a previous build and wipe its caches so the freshly bundled
-// assets are used. On the real web we only register the SW in production:
-// CACHE_NAME in sw.js uses {{BUILD_TIME}} which is replaced at Docker build time,
-// so in development that placeholder is never replaced and a cache-first SW would
-// keep serving a stale bundle. We therefore clean up SW/caches in dev instead.
+// Register service worker with forced update on each deployment (production web only).
+// Inside Capacitor the bundled APK assets must not be cached by a service worker.
 const runningInCapacitor =
   typeof window !== "undefined" &&
   ((window as any).Capacitor !== undefined ||
@@ -348,16 +328,12 @@ const unregisterServiceWorkersAndClearCaches = () => {
     .then((registrations) => {
       registrations.forEach((registration) => registration.unregister());
     })
-    .catch(() => {
-      // Ignore: nothing to unregister
-    });
+    .catch(() => {});
   if ("caches" in window) {
     caches
       .keys()
       .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
-      .catch(() => {
-        // Ignore: cache clearing is best-effort
-      });
+      .catch(() => {});
   }
 };
 
@@ -365,8 +341,6 @@ if ("serviceWorker" in navigator) {
   if (runningInCapacitor || !import.meta.env.PROD) {
     unregisterServiceWorkersAndClearCaches();
   } else {
-    // Web (PWA), production only: register the service worker and reload once a
-    // new one activates so users get fresh content after a deployment.
     window.addEventListener("load", () => {
       navigator.serviceWorker
         .register("/sw.js")
@@ -393,18 +367,18 @@ if ("serviceWorker" in navigator) {
 }
 
 // Clear image cache on app startup in Capacitor to prevent stale images
-if (typeof window !== 'undefined') {
-  import('./utils/capacitorImageUtils').then(({ isCapacitor, clearImageCache }) => {
-    if (isCapacitor()) {
-      // Clear cache after a short delay to ensure app is fully loaded
-      setTimeout(() => {
-        clearImageCache().catch(err => {
-          console.warn('Failed to clear image cache on startup:', err);
-        });
-      }, 1000);
-    }
-  }).catch(err => {
-    // Silently fail if module can't be loaded
-    console.warn('Could not load capacitor image utils:', err);
-  });
+if (typeof window !== "undefined") {
+  import("./utils/capacitorImageUtils")
+    .then(({ isCapacitor, clearImageCache }) => {
+      if (isCapacitor()) {
+        setTimeout(() => {
+          clearImageCache().catch((err) => {
+            console.warn("Failed to clear image cache on startup:", err);
+          });
+        }, 1000);
+      }
+    })
+    .catch((err) => {
+      console.warn("Could not load capacitor image utils:", err);
+    });
 }

@@ -18,7 +18,8 @@ export default defineConfig({
       },
     },
   },
-  base: './',
+  // Root-absolute asset URLs so nested routes like /venue/:id still load /assets/*
+  base: '/',
 })
 
 

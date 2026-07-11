@@ -51,7 +51,6 @@ export default function EventsPage() {
 
     let cancelled = false
 
-    // On native (Capacitor) this triggers the OS location permission prompt.
     getCurrentPosition()
       .then(({ latitude, longitude }) => {
         if (cancelled) return
@@ -60,7 +59,6 @@ export default function EventsPage() {
       .catch((error) => {
         console.log('Geolocation error:', error)
         if (cancelled) return
-        // Default to Tehran if geolocation fails or is denied.
         setUserLocation({ lat: 35.6892, lon: 51.3890 })
       })
 

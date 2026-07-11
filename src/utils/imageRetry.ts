@@ -115,9 +115,8 @@ export function handleImageErrorWithRetry(
   // Increment retry count
   img.dataset.retryCount = String(retryCount + 1)
   
-  // Retry after delay - try original source with cache busting
+  // Retry after delay - use normalizeImageUrl for Capacitor cache-busting
   setTimeout(() => {
-    // Use normalizeImageUrl to add proper cache-busting for Capacitor
     img.src = normalizeImageUrl(originalSrc) + (originalSrc.includes('?') ? '&' : '?') + `retry=${retryCount + 1}&t=${Date.now()}`
   }, retryDelay)
 }

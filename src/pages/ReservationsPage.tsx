@@ -82,7 +82,7 @@ export default function ReservationsPage() {
     // Refresh when window gains focus (user returns from another tab/window)
     const handleFocus = () => {
       if (state.auth.user) {
-        loadReservations()
+        loadReservations(true)
       }
     }
 

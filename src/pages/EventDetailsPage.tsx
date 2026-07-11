@@ -10,8 +10,8 @@ import { formatEventDate } from '../utils/solarHijriCalendar'
 import { handleImageErrorWithRetry, getDefaultVenueImage } from '../utils/imageRetry'
 import { getEventImageUrl, handleEventImageError } from '../utils/eventImageUtils'
 import { useState, useEffect, useRef } from 'react'
-import { apiService } from '../services/api'
 import { apiClient } from '../services/apiClient'
+import { apiService } from '../services/api'
 import { openPaymentGateway, getPaymentRequestMetadata } from '../utils/payment'
 
 // Helper function to format time range in 24-hour format
@@ -360,11 +360,6 @@ export default function EventDetailsPage() {
           reservationId: newReservation.reservation_id,
           paymentId: newReservation.payment_id,
           eventId: eventData.id,
-          eventName: eventData.name,
-          startTime: eventData.start_time,
-          endTime: eventData.end_time,
-          numberOfPeople: peopleCount,
-          totalAmount,
         }))
 
         await openPaymentGateway(newReservation.payment_url)

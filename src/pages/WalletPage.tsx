@@ -116,8 +116,6 @@ export default function WalletPage() {
       })
       
       if (response.success && response.payment_url) {
-        // Flag the in-flight payment as a wallet deposit so the callback page
-        // can route back to the wallet on failure.
         sessionStorage.setItem('walletDeposit', 'true')
         await openPaymentGateway(response.payment_url)
       } else {

@@ -288,7 +288,7 @@ function reducer(state: State, action: Action): State {
       
       // Also save to backend if user is logged in
       if (state.auth.user) {
-        apiClient.post('cart-items/', {
+        apiClient.post('cart/', {
           customer: state.auth.user.id,
           event: action.event.id,
           number_of_people: action.numberOfPeople,
@@ -418,7 +418,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               
             // Also load user reservations using standard REST API
             try {
-              const reservationsData = await apiService.reservations.list({ customer_id: userData.id })
+              const reservationsData = await apiService.reservations.list({ customer_id: userData.id }) as any
               dispatch({ type: 'set_reservations', reservations: reservationsData.results || reservationsData })
             } catch (error) {
               console.error('Failed to load reservations during auth restore:', error)
@@ -601,6 +601,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         dispatch({ type: 'set_error', key: 'eventCategories', value: null })
       }
 
+      // Reservations are loaded during auth restore, no need to load them again here
       dataLoadedUserIdRef.current = currentUserId
       hasLoadedInitialDataRef.current = true
       isLoadingRef.current = false
