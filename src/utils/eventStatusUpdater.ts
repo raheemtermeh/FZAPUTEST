@@ -248,21 +248,31 @@ export const isEventCancelled = (event: Event): boolean => {
 }
 
 /**
+ * Resolve reservation.event whether the API returned an id string or a nested object.
+ */
+const getReservationEventId = (reservation: any): string | undefined => {
+  if (!reservation?.event) return undefined
+  return typeof reservation.event === 'string' ? reservation.event : reservation.event?.id
+}
+
+/**
  * Check if a user can rate/comment on an event
- * User can only rate/comment on events they actually attended (completed events with confirmed reservation)
+ * User can only rate/comment on completed events they purchased a ticket for
+ * (reservation status confirmed or completed — matches backend rating validation)
  * @param event - The event to check
  * @param userReservations - Array of user reservations
  * @returns true if user can rate/comment on this event
  */
 export const canUserRateEvent = (event: Event, userReservations: any[]): boolean => {
-  // Event must be completed (reached minimum participants)
-  if (!isEventCompleted(event)) {
+  if (!event?.id || !isEventCompleted(event)) {
     return false
   }
-  
-  // User must have a confirmed reservation for this event
-  return userReservations.some(reservation => 
-    reservation.event.id === event.id && 
-    reservation.status === 'confirmed'
-  )
+
+  return userReservations.some(reservation => {
+    const reservationEventId = getReservationEventId(reservation)
+    return (
+      reservationEventId === event.id &&
+      (reservation.status === 'confirmed' || reservation.status === 'completed')
+    )
+  })
 }

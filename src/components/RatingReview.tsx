@@ -1,20 +1,22 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useStore, useUserReservations } from '../state/apiStore'
 import { useNavigate } from 'react-router-dom'
 import { useLanguage } from '../contexts/LanguageContext'
 import { formatEventDate } from '../utils/solarHijriCalendar'
-import { isTicketSalesClosed, shouldShowEventAsCompleted, canUserRateEvent } from '../utils/eventStatusUpdater'
+import { canUserRateEvent, isEventCompleted } from '../utils/eventStatusUpdater'
 import { apiService } from '../services/api'
 import Icon from './Icon'
-import type { Rating, Comment } from '../data/events'
+import type { EventItem } from '../data/events'
 
 interface RatingReviewProps {
   eventId?: string
   socialHubId?: string
+  /** Venue-scoped events from the detail page (global store may not include them) */
+  venueEvents?: EventItem[]
   onClose?: () => void
 }
 
-export default function RatingReview({ eventId, socialHubId, onClose }: RatingReviewProps) {
+export default function RatingReview({ eventId, socialHubId, venueEvents, onClose }: RatingReviewProps) {
   const { state, dispatch } = useStore()
   const navigate = useNavigate()
   const { t } = useLanguage()
@@ -24,48 +26,90 @@ export default function RatingReview({ eventId, socialHubId, onClose }: RatingRe
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [selectedEventId, setSelectedEventId] = useState<string>('')
   const [participationError, setParticipationError] = useState<string>('')
+  const [loadingReservations, setLoadingReservations] = useState(false)
 
-  // Get completed events for this venue that the user can rate
-  // First try to get events where user has confirmed reservations
-  const userCompletedEvents = state.events.filter(event => 
-    event.social_hub?.id === socialHubId && 
-    canUserRateEvent(event, userReservations)
+  // Keep ticket ownership accurate when opening the venue rating modal
+  useEffect(() => {
+    if (!state.auth.user || !socialHubId || eventId) return
+
+    let cancelled = false
+    const loadReservations = async () => {
+      setLoadingReservations(true)
+      try {
+        const data = await apiService.reservations.list({ customer_id: state.auth.user!.id }) as any
+        if (!cancelled) {
+          dispatch({ type: 'set_reservations', reservations: data.results || data || [] })
+        }
+      } catch (error) {
+        console.error('Failed to load reservations for rating:', error)
+      } finally {
+        if (!cancelled) setLoadingReservations(false)
+      }
+    }
+
+    loadReservations()
+    return () => {
+      cancelled = true
+    }
+  }, [state.auth.user?.id, socialHubId, eventId, dispatch])
+
+  // Prefer venue-scoped events from the page; fall back to global store
+  const eventsForVenue = useMemo(() => {
+    if (!socialHubId) return [] as EventItem[]
+
+    const byId = new Map<string, EventItem>()
+    ;(venueEvents || []).forEach(event => {
+      if (event?.id) byId.set(String(event.id), event)
+    })
+    state.events.forEach(event => {
+      if (event?.id && !byId.has(String(event.id))) {
+        byId.set(String(event.id), event)
+      }
+    })
+
+    return Array.from(byId.values()).filter(event => event.social_hub?.id === socialHubId)
+  }, [socialHubId, venueEvents, state.events])
+
+  // Always show every completed event for this venue
+  const completedEvents = useMemo(() => {
+    const completed = eventsForVenue.filter(event => isEventCompleted(event as any))
+
+    return completed.sort((a, b) => {
+      const aCanRate = canUserRateEvent(a as any, userReservations)
+      const bCanRate = canUserRateEvent(b as any, userReservations)
+      if (aCanRate !== bCanRate) return aCanRate ? -1 : 1
+
+      const aTime = new Date(a.start_time || a.date || 0).getTime()
+      const bTime = new Date(b.start_time || b.date || 0).getTime()
+      return bTime - aTime
+    })
+  }, [eventsForVenue, userReservations])
+
+  const rateableEvents = useMemo(
+    () => completedEvents.filter(event => canUserRateEvent(event as any, userReservations)),
+    [completedEvents, userReservations]
   )
 
-  // If no user-specific events, show all completed events for this venue
-  // Check both backend status and frontend logic for completed events
-  const allCompletedEvents = state.events.filter(event => {
-    if (event.social_hub?.id !== socialHubId) return false
-    
-    // Check if event is marked as completed in backend
-    if (event.event_status === 'completed') return true
-    
-    // Check if event should be considered completed based on frontend logic
-    if (isTicketSalesClosed(event) && shouldShowEventAsCompleted(event)) return true
-    
-    // Also check if event date has passed and it has participants (fallback)
-    if (event.start_time) {
-      const eventDate = new Date(event.start_time)
-      const now = new Date()
-      if (eventDate < now && (event.total_reserved_people || 0) > 0) return true
+  const selectedEvent = completedEvents.find(event => event.id === selectedEventId)
+  const canRateSelectedEvent = selectedEvent
+    ? canUserRateEvent(selectedEvent as any, userReservations)
+    : false
+
+  // Drop selection if it becomes invalid after reservations refresh
+  useEffect(() => {
+    if (selectedEventId && !canRateSelectedEvent) {
+      setSelectedEventId('')
     }
-    
-    return false
-  })
+  }, [selectedEventId, canRateSelectedEvent])
 
-  // Use user-specific events if available, otherwise show all completed events
-  const venueEvents = userCompletedEvents.length > 0 ? userCompletedEvents : allCompletedEvents
-
-  // Check if user participated in selected event (must have confirmed reservation for completed event)
-  const hasParticipated = selectedEventId ? 
-    canUserRateEvent(
-      state.events.find(e => e.id === selectedEventId)!, 
-      userReservations
-    ) : false
-
-  // For venue ratings, we allow rating any completed event (not just user's events)
-  const canRateSelectedEvent = selectedEventId ? 
-    (userCompletedEvents.length > 0 ? hasParticipated : true) : false
+  const handleSelectEvent = (event: EventItem) => {
+    if (!canUserRateEvent(event as any, userReservations)) {
+      setParticipationError(t('pages.reviews.ticketRequiredToRate'))
+      return
+    }
+    setSelectedEventId(event.id)
+    setParticipationError('')
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -80,14 +124,14 @@ export default function RatingReview({ eventId, socialHubId, onClose }: RatingRe
       return
     }
 
-    // For venue ratings, validate participation
+    // For venue ratings, require a purchased completed event
     if (socialHubId && !eventId) {
       if (!selectedEventId) {
-        setParticipationError('لطفاً رویدادی را انتخاب کنید')
+        setParticipationError(t('pages.reviews.selectCompletedEvent'))
         return
       }
       if (!canRateSelectedEvent) {
-        setParticipationError('شما در رویداد انتخاب شده حضور نداشتید')
+        setParticipationError(t('pages.reviews.ticketRequiredToRate'))
         return
       }
     }
@@ -96,39 +140,35 @@ export default function RatingReview({ eventId, socialHubId, onClose }: RatingRe
     setIsSubmitting(true)
     
     try {
-      // Submit rating to API - require event
       const targetEventId = eventId || selectedEventId
       if (!targetEventId) {
         dispatch({
           type: 'show_notification',
-          message: 'لطفاً رویدادی را انتخاب کنید',
+          message: t('pages.reviews.selectCompletedEvent'),
           notificationType: 'error'
         })
         setIsSubmitting(false)
         return
       }
 
-      // Ensure rating is a valid number between 1-5
       const validRating = Math.max(1, Math.min(5, Math.round(rating)))
       
       const ratingData = {
-        rating: validRating, // Number between 1-5
-        customer: state.auth.user!.id, // User ID
-        event: targetEventId, // Event ID
-        ...(socialHubId && { social_hub: socialHubId }) // Venue ID (optional, will be set from event if not provided)
+        rating: validRating,
+        customer: state.auth.user!.id,
+        event: targetEventId,
+        ...(socialHubId && { social_hub: socialHubId })
       }
       
-      console.log('Submitting rating:', ratingData)
       const newRating = await apiService.ratings.create(ratingData)
       dispatch({ type: 'add_rating', rating: newRating })
 
-      // Submit review to API if provided
       if (review.trim()) {
         const commentData = {
           comment: review.trim(),
           customer: state.auth.user!.id,
           event: targetEventId,
-          ...(socialHubId && { social_hub: socialHubId }) // Include venue/social_hub if available
+          ...(socialHubId && { social_hub: socialHubId })
         }
         
         const newComment = await apiService.comments.create(commentData)
@@ -144,11 +184,9 @@ export default function RatingReview({ eventId, socialHubId, onClose }: RatingRe
         }
       }
 
-      // Reset form
       setRating(0)
       setReview('')
       
-      // Close modal if provided
       if (onClose) {
         onClose()
       }
@@ -156,14 +194,11 @@ export default function RatingReview({ eventId, socialHubId, onClose }: RatingRe
       console.error('Error submitting review:', error)
       console.error('Error details:', error.response?.data)
       
-      // Extract error message
       let errorMessage = error.message || t('pages.reviews.submitFailed')
       
-      // Check for specific error types
       if (error.response?.data) {
         const errorData = error.response.data
         
-        // Check for field-specific errors
         if (errorData.rating) {
           errorMessage = Array.isArray(errorData.rating) ? errorData.rating[0] : errorData.rating
         } else if (errorData.event) {
@@ -180,9 +215,8 @@ export default function RatingReview({ eventId, socialHubId, onClose }: RatingRe
           errorMessage = errorData.error
         }
         
-        // Check for Persian error messages
         if (typeof errorMessage === 'string' && errorMessage.includes('حضور نداشتید')) {
-          errorMessage = 'شما در رویداد برگزار شده حضور نداشتید'
+          errorMessage = t('pages.reviews.ticketRequiredToRate')
         }
       }
       
@@ -213,7 +247,6 @@ export default function RatingReview({ eventId, socialHubId, onClose }: RatingRe
           </button>
           <button
             onClick={() => {
-              // Store the current page URL for redirect after login
               const currentUrl = window.location.pathname
               dispatch({ type: 'set_redirect_url', url: currentUrl })
               navigate('/login')
@@ -227,8 +260,15 @@ export default function RatingReview({ eventId, socialHubId, onClose }: RatingRe
     )
   }
 
+  const needsEventPicker = Boolean(socialHubId && !eventId)
+  const canSubmit =
+    rating > 0 &&
+    !isSubmitting &&
+    !loadingReservations &&
+    (!needsEventPicker || (canRateSelectedEvent && rateableEvents.length > 0))
+
   return (
-    <div className="card p-4 md:p-6">
+    <div className="card p-4 md:p-6 max-h-[90vh] overflow-y-auto">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-lg font-semibold">{t('pages.reviews.leaveReview')}</h3>
         {onClose && (
@@ -243,50 +283,61 @@ export default function RatingReview({ eventId, socialHubId, onClose }: RatingRe
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Event Selection for Venue Ratings */}
-        {socialHubId && !eventId && (
+        {needsEventPicker && (
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-2">
-              انتخاب رویداد تکمیل شده
+              {t('pages.reviews.selectCompletedEventLabel')}
             </label>
-            <select
-              value={selectedEventId}
-              onChange={(e) => {
-                setSelectedEventId(e.target.value)
-                setParticipationError('')
-              }}
-              className="w-full p-3 bg-slate-800 border border-slate-700 rounded-lg text-slate-100 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-              required
-            >
-              <option value="">رویدادی را انتخاب کنید</option>
-              {venueEvents.map(event => {
-                // Get participant count with fallbacks
-                const participantCount = event.total_reserved_people || 
-                                       event.reservations_count || 
-                                       (event.minimum_seats_progress?.currently_reserved) || 
-                                       0
-                
-                return (
-                  <option key={event.id} value={event.id}>
-                    ✅ {event.name} - {formatEventDate(event.date)} (تکمیل شده - {participantCount} شرکت‌کننده)
-                  </option>
-                )
-              })}
-            </select>
-            {participationError && (
-              <div className="text-red-400 text-sm mt-1 flex items-center gap-1">
-                <Icon name="alert-circle" className="w-4 h-4" />
-                {participationError}
+
+            {loadingReservations ? (
+              <div className="text-slate-400 text-sm py-2">
+                {t('common.loading') || 'Loading...'}
               </div>
+            ) : completedEvents.length === 0 ? (
+              <p className="text-slate-400 text-sm">{t('pages.reviews.noCompletedEvents')}</p>
+            ) : (
+              <select
+                value={selectedEventId}
+                onChange={(e) => {
+                  const event = completedEvents.find(item => item.id === e.target.value)
+                  if (!event) {
+                    setSelectedEventId('')
+                    setParticipationError('')
+                    return
+                  }
+                  handleSelectEvent(event)
+                }}
+                className="w-full p-3 bg-slate-800 border border-slate-700 rounded-lg text-slate-100 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                required
+              >
+                <option value="">{t('pages.reviews.selectCompletedEvent')}</option>
+                {completedEvents.map(event => {
+                  const canRate = canUserRateEvent(event as any, userReservations)
+                  return (
+                    <option
+                      key={event.id}
+                      value={event.id}
+                      disabled={!canRate}
+                    >
+                      {canRate ? '✓ ' : '✕ '}
+                      {event.name} — {formatEventDate(event.date)}
+                      {canRate
+                        ? ` (${t('pages.reviews.ticketPurchased')})`
+                        : ` (${t('pages.reviews.noTicketPurchased')})`}
+                    </option>
+                  )
+                })}
+              </select>
             )}
-            {venueEvents.length === 0 && (
-              <div className="text-slate-400 text-sm mt-1 flex items-center gap-2">
-                <Icon name="info" className="w-4 h-4" />
-                {userCompletedEvents.length === 0 && allCompletedEvents.length === 0 
-                  ? 'این مکان هنوز رویداد تکمیل شده‌ای ندارد'
-                  : 'شما در هیچ رویداد تکمیل شده‌ای از این مکان شرکت نکرده‌اید'
-                }
-              </div>
+
+            {participationError && (
+              <p className="text-red-400 text-sm mt-2">{participationError}</p>
+            )}
+
+            {completedEvents.length > 0 && rateableEvents.length === 0 && !loadingReservations && (
+              <p className="text-slate-400 text-xs mt-2">
+                {t('pages.reviews.noPurchasedCompletedEvents')}
+              </p>
             )}
           </div>
         )}
@@ -301,11 +352,14 @@ export default function RatingReview({ eventId, socialHubId, onClose }: RatingRe
               <button
                 key={star}
                 type="button"
+                disabled={needsEventPicker && !canRateSelectedEvent}
                 onClick={() => setRating(star)}
                 className={`transition-colors ${
-                  star <= rating
-                    ? 'text-yellow-400 hover:text-yellow-300'
-                    : 'text-slate-600 hover:text-slate-400'
+                  needsEventPicker && !canRateSelectedEvent
+                    ? 'text-slate-700 cursor-not-allowed'
+                    : star <= rating
+                      ? 'text-yellow-400 hover:text-yellow-300'
+                      : 'text-slate-600 hover:text-slate-400'
                 }`}
               >
                 <Icon name="star" className="w-6 h-6 fill-current" />
@@ -328,7 +382,8 @@ export default function RatingReview({ eventId, socialHubId, onClose }: RatingRe
             value={review}
             onChange={(e) => setReview(e.target.value)}
             placeholder={t('pages.reviews.shareExperience')}
-            className="w-full p-3 bg-slate-800 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent resize-none"
+            disabled={needsEventPicker && !canRateSelectedEvent}
+            className="w-full p-3 bg-slate-800 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent resize-none disabled:opacity-50 disabled:cursor-not-allowed"
             rows={4}
             maxLength={500}
           />
@@ -340,9 +395,9 @@ export default function RatingReview({ eventId, socialHubId, onClose }: RatingRe
         {/* Submit Button */}
         <button
           type="submit"
-          disabled={rating === 0 || isSubmitting || (socialHubId && !eventId && venueEvents.length === 0)}
+          disabled={!canSubmit}
           className={`w-full py-2 px-4 rounded-lg font-medium transition-all duration-200 ${
-            rating === 0 || isSubmitting || (socialHubId && !eventId && venueEvents.length === 0)
+            !canSubmit
               ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
               : 'bg-purple-600 hover:bg-purple-700 text-white hover-scale'
           }`}

@@ -665,7 +665,15 @@
       "characterCount": "characters",
       "star": "star",
       "stars": "stars",
-      "submitFailed": "Failed to submit comment. Please try again."
+      "submitFailed": "Failed to submit comment. Please try again.",
+      "selectCompletedEventLabel": "Select a completed event",
+      "selectCompletedEvent": "Please select an event",
+      "ticketPurchased": "Can rate",
+      "noTicketPurchased": "Locked",
+      "notSelectableWithoutTicket": "You need a ticket for this event to rate it",
+      "ticketRequiredToRate": "You can only rate events you purchased a ticket for",
+      "noCompletedEvents": "This venue has no completed events yet",
+      "noPurchasedCompletedEvents": "Buy a ticket for one of these events to leave a rating"
     },
     "lastSecondOffers": {
       "viewAll": "View All",

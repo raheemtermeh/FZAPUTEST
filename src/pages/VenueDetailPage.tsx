@@ -23,7 +23,7 @@ export default function VenueDetailPage() {
   const { state, dispatch } = useStore()
   const { t, isRTL, language } = useLanguage()
   const navigate = useNavigate()
-  const [activeTab, setActiveTab] = useState<'events' | 'menu' | 'reviews' | 'info' | 'photos'>('events')
+  const [activeTab, setActiveTab] = useState<'events' | 'menu' | 'reviews' | 'info' | 'photos'>('info')
   const [showRatingModal, setShowRatingModal] = useState(false)
   const [showSignInPopup, setShowSignInPopup] = useState(false)
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
@@ -631,11 +631,11 @@ export default function VenueDetailPage() {
           
           <div className="flex gap-1 overflow-x-auto scrollbar-hide pb-1 scroll-smooth">
             {[
+              { key: 'info', label: t('pages.venueDetail.tabs.info'), icon: 'location' },
               { key: 'events', label: t('pages.venueDetail.tabs.events'), icon: 'calendar' },
               { key: 'menu', label: t('pages.venueDetail.tabs.menu'), icon: 'list' },
-              { key: 'reviews', label: t('pages.venueDetail.tabs.reviews'), icon: 'star' },
               { key: 'photos', label: t('pages.venueDetail.tabs.photos'), icon: 'user' },
-              { key: 'info', label: t('pages.venueDetail.tabs.info'), icon: 'location' }
+              { key: 'reviews', label: t('pages.venueDetail.tabs.reviews'), icon: 'star' }
             ].map(tab => (
               <button
                 key={tab.key}
@@ -1095,7 +1095,8 @@ export default function VenueDetailPage() {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <div className="w-full max-w-md">
             <RatingReview 
-              socialHubId={hub.id} 
+              socialHubId={hub.id}
+              venueEvents={hubEvents}
               onClose={() => setShowRatingModal(false)} 
             />
           </div>

@@ -706,7 +706,15 @@
       "characterCount": "کاراکتر",
       "star": "ستاره",
       "stars": "ستاره",
-      "submitFailed": "ارسال نظر ناموفق بود. لطفاً دوباره تلاش کنید."
+      "submitFailed": "ارسال نظر ناموفق بود. لطفاً دوباره تلاش کنید.",
+      "selectCompletedEventLabel": "انتخاب رویداد تکمیل شده",
+      "selectCompletedEvent": "لطفاً رویدادی را انتخاب کنید",
+      "ticketPurchased": "قابل امتیاز",
+      "noTicketPurchased": "غیرقابل انتخاب",
+      "notSelectableWithoutTicket": "برای امتیاز دادن باید بلیت این رویداد را خریده باشید",
+      "ticketRequiredToRate": "فقط رویدادهایی که بلیت آن‌ها را خریده‌اید قابل امتیازدهی هستند",
+      "noCompletedEvents": "این مکان هنوز رویداد تکمیل شده‌ای ندارد",
+      "noPurchasedCompletedEvents": "برای امتیاز دادن باید بلیت یکی از این رویدادها را خریده باشید"
     },
     "lastSecondOffers": {
       "viewAll": "بیشتر",
