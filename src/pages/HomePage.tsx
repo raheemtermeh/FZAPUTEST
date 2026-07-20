@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useUnfilteredEvents, useStore, useRecommendedEvents, useFavoriteSocialHubs } from '../state/apiStore'
 import Icon from '../components/Icon'
@@ -176,7 +176,7 @@ export default function HomePage() {
             onClick={handleSearch}
             className="btn-primary px-3 py-2 text-sm hover-scale"
           >
-            {t('common.find')}
+            {t('common.search')}
           </button>
         </div>
 
@@ -295,7 +295,7 @@ export default function HomePage() {
               </div>
 
               <div className="flex gap-3 md:gap-4 overflow-x-auto pb-4 snap-x snap-mandatory [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                {(state.socialHubs || []).slice(0, 8).map(hub => (
+                {popularVenues.map(hub => (
                   <div key={hub.id} className="min-w-[280px] sm:min-w-[320px] md:min-w-[360px] snap-start flex-shrink-0">
                     <SocialHubCard hub={hub} variant="default" />
                   </div>

@@ -88,7 +88,7 @@
     "logout": "خروج",
     "register": "به جمع ما اضافه شو",
     "install":"نصب",
-    "home": "خوش اومدین",
+    "home": "خانه",
     "venues": "زون ها",
     "events": "ایونت ها",
     "eventsAvailable": "رویداد موجود",
@@ -434,7 +434,7 @@
     "invalidFormat": "فرمت نامعتبر است"
   },
   "navigation": {
-    "home": "خوش اومدین",
+    "home": "خانه",
     "venues": "زون ها",
     "events": "ایونت ها",
     "map": "زون مپ",
@@ -503,7 +503,7 @@
     "support": {
       "title": "مرکز پشتیبانی",
       "contactUs": "تماس با ما",
-      "myTickets": "بلیط",
+      "myTickets": "تیکت های من",
       "createTicket": "ایجاد تیکت پشتیبانی",
       "contactInformation": "اطلاعات تماس",
       "phoneSupport": "پشتیبانی تلفنی",

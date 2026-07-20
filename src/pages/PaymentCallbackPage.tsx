@@ -4,6 +4,13 @@ import { useStore } from '../state/apiStore'
 import { apiClient } from '../services/apiClient'
 import { useLanguage } from '../contexts/LanguageContext'
 import Icon from '../components/Icon'
+import {
+  bridgeAndroidPaymentReturnToApp,
+  isAndroidPaymentCustomTab,
+  payLog,
+  reopenAndroidAppAfterVerifiedPayment,
+} from '../utils/payment'
+import { isNativeApp } from '../utils/platform'
 
 export default function PaymentCallbackPage() {
   const { state, dispatch } = useStore()
@@ -12,14 +19,29 @@ export default function PaymentCallbackPage() {
   const [searchParams] = useSearchParams()
   const [status, setStatus] = useState<'loading' | 'success' | 'failed'>('loading')
   const [message, setMessage] = useState('')
+  // Custom Tab = hosted beta page in Chrome (no Capacitor). Never true on desktop web
+  // with a normal UA, and never true inside the APK WebView.
+  const [androidCustomTab] = useState(() => isAndroidPaymentCustomTab())
 
   useEffect(() => {
+    payLog('PaymentCallbackPage.mount', {
+      href: window.location.href,
+      isNative: isNativeApp(),
+      androidCustomTab,
+      search: window.location.search,
+    })
+
+    // No-op on web and on current builds (returns false immediately).
+    if (bridgeAndroidPaymentReturnToApp()) {
+      payLog('PaymentCallbackPage.early_bridge_true_skip_verify')
+      return
+    }
+
     handlePaymentCallback()
   }, [])
 
   const handlePaymentCallback = async () => {
     try {
-      // Get payment parameters from URL
       const token = searchParams.get('Token')
       const refNum = searchParams.get('RefNum')
       const resCode = searchParams.get('ResCode')
@@ -27,13 +49,20 @@ export default function PaymentCallbackPage() {
       const authority = searchParams.get('Authority')
       const statusParam = searchParams.get('Status')
 
+      payLog('PaymentCallbackPage.verify.start', {
+        hasAuthority: Boolean(authority),
+        hasToken: Boolean(token),
+        statusParam,
+        runtime: isNativeApp() ? 'apk-webview' : androidCustomTab ? 'custom-tab' : 'web',
+      })
+
       if (!token && !authority) {
         setStatus('failed')
         setMessage('Payment token not found')
+        payLog('PaymentCallbackPage.verify.missing_token')
         return
       }
 
-      // Call payment callback API
       const payload = authority
         ? {
             Authority: authority,
@@ -47,14 +76,24 @@ export default function PaymentCallbackPage() {
           }
 
       const response: any = await apiClient.post('payments/callback/', payload)
+      payLog('PaymentCallbackPage.verify.response', {
+        success: response?.success,
+        wallet_deposit: response?.wallet_deposit,
+      })
 
       if (response.success) {
         setStatus('success')
         setMessage(response.message || 'Payment completed successfully!')
-        
-        // Check if this is a wallet deposit
+
+        // Fallback only: if hosted /payment/callback runs in Custom Tab (old return_url).
+        // Preferred Android path verifies inside the APK after /payment/app-return.
+        if (androidCustomTab) {
+          payLog('PaymentCallbackPage.custom_tab_after_success_attempt_reopen')
+          reopenAndroidAppAfterVerifiedPayment()
+          return
+        }
+
         if (response.wallet_deposit) {
-          // Refresh user balance
           if (state.auth.user) {
             try {
               const balanceResponse = await apiClient.get<{ balance: number }>(
@@ -72,41 +111,34 @@ export default function PaymentCallbackPage() {
               console.error('Error fetching balance:', err)
             }
           }
-          
-          // Redirect to wallet page after 3 seconds
+
           setTimeout(() => {
             navigate('/wallet')
           }, 3000)
         } else {
-          // Get pending reservation info from session storage
           const pendingReservation = sessionStorage.getItem('pendingReservation')
           if (pendingReservation) {
             const reservationData = JSON.parse(pendingReservation)
-            
-            // Remove from cart
+
             dispatch({
               type: 'remove_from_cart',
               cartItemId: reservationData.cartItemId
             })
-            
-            // Update local state
+
             dispatch({
               type: 'reserve',
               eventId: reservationData.eventId,
               customerId: state.auth.user?.id,
-              numberOfPeople: 0, // Will be updated from API
+              numberOfPeople: 0,
               status: 'confirmed'
             })
-            
-            // Clear session storage
+
             sessionStorage.removeItem('pendingReservation')
-            
-            // Redirect to reservations page after 3 seconds
+
             setTimeout(() => {
               navigate('/reservations')
             }, 3000)
           } else {
-            // Redirect to reservations page after 3 seconds
             setTimeout(() => {
               navigate('/reservations')
             }, 3000)
@@ -115,19 +147,16 @@ export default function PaymentCallbackPage() {
       } else {
         setStatus('failed')
         setMessage(response.error || 'Payment verification failed')
-        
-        // Check if this was a wallet deposit attempt
-        const isWalletDeposit = window.location.search.includes('wallet') || 
+
+        const isWalletDeposit = window.location.search.includes('wallet') ||
                                 sessionStorage.getItem('walletDeposit') === 'true'
-        
+
         if (isWalletDeposit) {
           sessionStorage.removeItem('walletDeposit')
-          // Redirect to wallet page after 5 seconds
           setTimeout(() => {
             navigate('/wallet')
           }, 5000)
         } else {
-          // Redirect to cart after 5 seconds
           setTimeout(() => {
             navigate('/cart')
           }, 5000)
@@ -135,10 +164,10 @@ export default function PaymentCallbackPage() {
       }
     } catch (error) {
       console.error('Payment callback error:', error)
+      payLog('PaymentCallbackPage.verify.error', error)
       setStatus('failed')
       setMessage(error instanceof Error ? error.message : 'An error occurred during payment verification')
-      
-      // Redirect to cart after 5 seconds
+
       setTimeout(() => {
         navigate('/cart')
       }, 5000)
@@ -159,7 +188,7 @@ export default function PaymentCallbackPage() {
             </p>
           </>
         )}
-        
+
         {status === 'success' && (
           <>
             <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -169,12 +198,31 @@ export default function PaymentCallbackPage() {
               {t('payment.success') || 'Payment Successful!'}
             </h2>
             <p className="text-gray-600 mb-4">{message}</p>
-            <p className="text-sm text-gray-500">
-              {t('payment.redirecting') || 'Redirecting to your reservations...'}
-            </p>
+            {androidCustomTab ? (
+              <>
+                <p className="text-sm text-gray-500 mb-4">
+                  {t('payment.returnToAppHint') ||
+                    'Returning to the FunZone app… If nothing happens, tap the button below.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    payLog('PaymentCallbackPage.return_button_click')
+                    reopenAndroidAppAfterVerifiedPayment()
+                  }}
+                  className="w-full rounded-lg bg-blue-600 px-4 py-3 text-white font-medium hover:bg-blue-700"
+                >
+                  {t('payment.returnToApp') || 'Return to FunZone'}
+                </button>
+              </>
+            ) : (
+              <p className="text-sm text-gray-500">
+                {t('payment.redirecting') || 'Redirecting to your reservations...'}
+              </p>
+            )}
           </>
         )}
-        
+
         {status === 'failed' && (
           <>
             <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -184,13 +232,25 @@ export default function PaymentCallbackPage() {
               {t('payment.failed') || 'Payment Failed'}
             </h2>
             <p className="text-gray-600 mb-4">{message}</p>
-            <p className="text-sm text-gray-500">
-              {t('payment.redirectingToCart') || 'Redirecting to cart...'}
-            </p>
+            {androidCustomTab ? (
+              <button
+                type="button"
+                onClick={() => {
+                  payLog('PaymentCallbackPage.fail_return_button_click')
+                  reopenAndroidAppAfterVerifiedPayment()
+                }}
+                className="w-full rounded-lg bg-blue-600 px-4 py-3 text-white font-medium hover:bg-blue-700"
+              >
+                {t('payment.returnToApp') || 'Return to FunZone'}
+              </button>
+            ) : (
+              <p className="text-sm text-gray-500">
+                {t('payment.redirectingToCart') || 'Redirecting to cart...'}
+              </p>
+            )}
           </>
         )}
       </div>
     </div>
   )
 }
-
