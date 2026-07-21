@@ -1,26 +1,19 @@
-import { useState, useEffect } from 'react'
 import { NavLink, useNavigate, useSearchParams } from 'react-router-dom'
 import { useStore } from '../state/apiStore'
 import Icon from '../components/Icon'
 import BackButton from '../components/BackButton'
 import { useLanguage } from '../contexts/LanguageContext'
-import { formatPersianNumber, formatNumber } from '../utils/persianNumbers'
+import { formatNumber } from '../utils/persianNumbers'
+import { useSearchInput } from '../hooks/useSearchInput'
 
 export default function CategoriesPage() {
   const [searchParams] = useSearchParams()
   const { state, dispatch } = useStore()
   const { t, isRTL, language } = useLanguage()
   const navigate = useNavigate()
-  const [searchQuery, setSearchQuery] = useState('')
 
-  const searchParam = searchParams.get('search')
-
-  // Initialize search query from URL parameter
-  useEffect(() => {
-    if (searchParam) {
-      setSearchQuery(searchParam)
-    }
-  }, [searchParam])
+  const searchParam = searchParams.get('search') ?? ''
+  const { searchQuery, getInputProps } = useSearchInput(searchParam)
 
   const handleCategorySelect = (categoryId: string) => {
     // Navigate to events page with category filter using the category ID
@@ -94,10 +87,10 @@ export default function CategoriesPage() {
           <input
             type="text"
             placeholder={t('common.searchCategories')}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className={`w-full py-2 bg-slate-800 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-400 focus:outline-none focus:border-purple-500 ${isRTL ? 'pr-10 pl-4' : 'pl-10 pr-4'}`}
-            dir={isRTL ? 'rtl' : 'ltr'}
+            {...getInputProps({
+              className: `w-full py-2 bg-slate-800 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-400 focus:outline-none focus:border-purple-500 ${isRTL ? 'pr-10 pl-4' : 'pl-10 pr-4'}`,
+              dir: isRTL ? 'rtl' : 'ltr',
+            })}
           />
         </div>
       </div>

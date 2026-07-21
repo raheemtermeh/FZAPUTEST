@@ -9,6 +9,7 @@ import { useLanguage } from '../contexts/LanguageContext'
 import { formatPersianNumber } from '../utils/persianNumbers'
 import { filterEventsWithOpenTicketSales, filterEventsNotSoldOut } from '../utils/eventStatusUpdater'
 import { getCurrentPosition, isGeolocationSupported } from '../utils/geolocation'
+import { useSearchInput } from '../hooks/useSearchInput'
 
 // Helper function to calculate distance between two coordinates (Haversine formula)
 function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -27,22 +28,15 @@ export default function EventsPage() {
   const [searchParams] = useSearchParams()
   const { state, dispatch } = useStore()
   const { t, isRTL } = useLanguage()
-  const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState<'near-you' | 'last-second' | 'expensive' | 'cheap'>('near-you')
   const [userLocation, setUserLocation] = useState<{ lat: number; lon: number } | null>(null)
   
   const categoryId = searchParams.get('category')
   const filterType = searchParams.get('filter')
-  const searchParam = searchParams.get('search')
+  const searchParam = searchParams.get('search') ?? ''
   const sortParam = searchParams.get('sort')
   const category = categoryId ? (state.eventCategories || []).find(cat => cat.id === categoryId) : null
-  
-  // Initialize search query from URL parameter
-  useEffect(() => {
-    if (searchParam) {
-      setSearchQuery(searchParam)
-    }
-  }, [searchParam])
+  const { searchQuery, setSearchQuery, getInputProps } = useSearchInput(searchParam)
 
   // Initialize sort from URL parameter
   useEffect(() => {
@@ -212,14 +206,15 @@ export default function EventsPage() {
       <div className="card p-4 md:p-6">
         <div className="flex flex-col sm:flex-row gap-4">
           <div className="flex-1">
-            <div className="relative">
-              <Icon name="search" className={`absolute top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400 ${isRTL ? 'right-3' : 'left-3'}`} />
+            <div className="flex items-center gap-3 w-full py-2 px-3 bg-slate-800 border border-slate-700 rounded-lg focus-within:border-purple-500">
+              <Icon name="search" className="w-4 h-4 text-slate-400 shrink-0" />
               <input
                 type="text"
                 placeholder={t('pages.events.searchPlaceholder')}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className={`w-full py-2 bg-slate-800 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-400 focus:outline-none focus:border-purple-500 ${isRTL ? 'pr-10 pl-4' : 'pl-10 pr-4'}`}
+                {...getInputProps({
+                  dir: isRTL ? 'rtl' : 'ltr',
+                  className: 'flex-1 min-w-0 bg-transparent text-slate-100 placeholder-slate-400 focus:outline-none',
+                })}
               />
             </div>
           </div>

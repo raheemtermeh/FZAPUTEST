@@ -102,39 +102,60 @@ function useDeepLinkRouting(router: AppRouter) {
     let removeListener: (() => void) | undefined;
     let cancelled = false;
 
-    const navigatePaymentReturn = (rawUrl: string) => {
+    const navigatePaymentReturn = (rawUrl: string, source: string) => {
+      console.log("[FZ-PAY]", "useDeepLinkRouting.received", { source, rawUrl });
       import("./utils/payment")
-        .then(({ parsePaymentReturnUrl, closePaymentGateway }) => {
+        .then(({ parsePaymentReturnUrl, closePaymentGateway, payLog }) => {
           const target = parsePaymentReturnUrl(rawUrl);
           if (!target) {
+            payLog("useDeepLinkRouting.parse_null_skip", { source, rawUrl });
             return;
           }
 
+          payLog("useDeepLinkRouting.closing_browser_then_navigate", {
+            source,
+            target,
+          });
           closePaymentGateway().finally(() => {
-            router.navigate(target);
+            const route = new URL(target, "https://capacitor.local");
+            payLog("useDeepLinkRouting.router.navigate", {
+              pathname: route.pathname,
+              search: route.search,
+              hash: route.hash,
+            });
+            router.navigate({
+              pathname: route.pathname,
+              search: route.search,
+              hash: route.hash,
+            });
           });
         })
         .catch((err) => {
-          console.warn("Failed to handle payment deep link:", err);
+          console.warn("[FZ-PAY] Failed to handle payment deep link:", err);
         });
     };
 
     Promise.all([import("@capacitor/app"), import("./utils/payment")])
-      .then(([{ App }]) => {
+      .then(([{ App }, { payLog }]) => {
         if (cancelled) {
           return;
         }
 
+        payLog("useDeepLinkRouting.registered");
+
         App.getLaunchUrl()
           .then((launch) => {
+            payLog("useDeepLinkRouting.getLaunchUrl", launch ?? null);
             if (launch?.url) {
-              navigatePaymentReturn(launch.url);
+              navigatePaymentReturn(launch.url, "getLaunchUrl");
             }
           })
-          .catch(() => {});
+          .catch((err) => {
+            payLog("useDeepLinkRouting.getLaunchUrl_error", err);
+          });
 
         const handlePromise = App.addListener("appUrlOpen", (event) => {
-          navigatePaymentReturn(event.url);
+          navigatePaymentReturn(event.url, "appUrlOpen");
         });
 
         removeListener = () => {
@@ -142,7 +163,7 @@ function useDeepLinkRouting(router: AppRouter) {
         };
       })
       .catch((err) => {
-        console.warn("Failed to register deep link handler:", err);
+        console.warn("[FZ-PAY] Failed to register deep link handler:", err);
       });
 
     return () => {
