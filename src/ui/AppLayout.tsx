@@ -1,11 +1,14 @@
 import { Outlet, NavLink } from 'react-router-dom'
 import { useEffect, useState, useCallback, useRef } from 'react'
 import Icon from '../components/Icon'
+import PWAInstallGuide from '../components/PWAInstallGuide'
 import { useLanguage } from '../contexts/LanguageContext'
+import usePWAInstall from '../hooks/usePWAInstall'
 import { useStore, useCart } from '../state/apiStore'
 import ScrollToTop from '../components/ScrollToTop'
 import { apiService } from '../services/api'
 import { getAvatarUrl } from '../utils/avatarUtils'
+import { isNativeApp } from '../utils/platform'
 import { useElementHeight } from './layout'
 import { useKeyboardVisible } from '../hooks/useKeyboardVisible'
 
@@ -37,8 +40,9 @@ export default function AppLayout() {
   const cartItems = useCart()
   const cartCount = cartItems.length
   const [unreadCount, setUnreadCount] = useState(0)
-  const [installPromptEvent, setInstallPromptEvent] = useState<any | null>(null)
-  const [isAppInstalled, setIsAppInstalled] = useState(false)
+  const [openInstallGuide, setOpenInstallGuide] = useState(false)
+  const { isInstalled, hasPrompt, promptInstall } = usePWAInstall()
+  const showInstallButton = !isNativeApp() && !isInstalled
   const userIdRef = useRef<string | number | undefined>(undefined)
   const intervalRef = useRef<number | null>(null)
   const lastFetchRef = useRef<number>(0)
@@ -120,34 +124,17 @@ export default function AppLayout() {
     }
   }, [state.auth.isLoggedIn, state.auth.user?.id, fetchUnreadCount])
 
-  // Handle PWA install prompt
-  useEffect(() => {
-    const handleBeforeInstallPrompt = (event: any) => {
-      event.preventDefault()
-      setInstallPromptEvent(event)
-    }
-
-    const handleAppInstalled = () => {
-      setIsAppInstalled(true)
-      setInstallPromptEvent(null)
-    }
-
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
-    window.addEventListener('appinstalled', handleAppInstalled)
-
-    return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
-      window.removeEventListener('appinstalled', handleAppInstalled)
-    }
-  }, [])
-
   const handleInstallClick = async () => {
-    if (!installPromptEvent) return
-    installPromptEvent.prompt()
-    const choiceResult = await installPromptEvent.userChoice
-    if (choiceResult.outcome === 'accepted') {
-      setInstallPromptEvent(null)
+    if (hasPrompt) {
+      try {
+        await promptInstall()
+      } catch {
+        setOpenInstallGuide(true)
+      }
+      return
     }
+
+    setOpenInstallGuide(true)
   }
 
   useEffect(() => {
@@ -200,13 +187,15 @@ export default function AppLayout() {
 
           {/* Right side - Install PWA, Wallet and Login/Profile */}
           <div className={`flex items-center gap-1 sm:gap-2 md:gap-3 ${isRTL ? 'flex-row-reverse' : ''}`}>
-            {!isAppInstalled && installPromptEvent && (
+            {showInstallButton && (
               <button
+                type="button"
                 onClick={handleInstallClick}
-                className="hidden xs:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 text-white text-xs sm:text-sm font-semibold shadow-glow hover:scale-105 transition-transform"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 text-white text-xs sm:text-sm font-semibold shadow-glow hover:scale-105 transition-transform"
+                aria-label={t('pwaInstall.installNow')}
               >
                 <span>⬇️</span>
-                <span> {t('common.install')} </span>
+                <span className="hidden xs:inline">{t('common.install')}</span>
               </button>
             )}
             {state.auth.isLoggedIn && (
@@ -291,6 +280,14 @@ export default function AppLayout() {
           </div>
         </div>
       </nav>
+
+      <PWAInstallGuide
+        isInstalled={isInstalled}
+        hasPrompt={hasPrompt}
+        onInstall={promptInstall}
+        forceOpen={openInstallGuide}
+        onForceOpenHandled={() => setOpenInstallGuide(false)}
+      />
 
       {/* Responsive Background Elements */}
       <div className="fixed inset-0 -z-10 overflow-hidden">
