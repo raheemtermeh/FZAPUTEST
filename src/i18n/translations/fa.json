@@ -606,6 +606,8 @@
       "optional": "اختیاری"
     },
     "venueDetail": {
+      "callSupport": "تماس با پشتیبانی",
+      "venueDeactivatedMessage": "این کافه توسط پشتیبانی غیرفعال شده است. برای اطلاعات بیشتر با پشتیبانی تماس بگیرید.",
       "venueNotFound": "کافه یافت نشد",
       "venueNotFoundDescription": "کافه‌ای که به دنبال آن هستید وجود ندارد.",
       "loadingVenue": "در حال بارگذاری کافه...",
@@ -659,7 +661,15 @@
         "library": "دارای کتابخانه اختصاصی",
         "foodService": "خرید از منو الزامی است",
         "gamingEquipment": "تجهیزات بازی",
-        "smokingArea": "امکان استعمال دخانیات"
+        "smokingArea": "امکان استعمال دخانیات",
+        "bar": "بار",
+        "kitchen": "آشپزخانه",
+        "security": "امنیت",
+        "privateRooms": "اتاق‌های اختصاصی",
+        "wheelchairAccessible": "دسترسی ویلچر",
+        "petFriendly": "مجاز برای حیوانات خانگی",
+        "access24_7": "دسترسی ۲۴ ساعته",
+        "lockerStorage": "قفل کمد"
       },
       "location": "موقعیت",
       "locationNotAvailable": "موقعیت در دسترس نیست",

@@ -557,6 +557,8 @@
       "optional": "Optional"
     },
     "venueDetail": {
+      "callSupport": "Call Support",
+      "venueDeactivatedMessage": "This cafe has been deactivated by support. Please contact support for more information.",
       "venueNotFound": "Venue not found",
       "venueNotFoundDescription": "The venue you're looking for doesn't exist.",
       "loadingVenue": "Loading venue...",

@@ -13,6 +13,7 @@ import { useState, useEffect, useRef } from 'react'
 import { apiClient } from '../services/apiClient'
 import { apiService } from '../services/api'
 import { openPaymentGateway, getPaymentRequestMetadata } from '../utils/payment'
+import { getAmenityDisplayData, getRequirementLabel } from '../utils/venueLabels'
 
 // Helper function to format time range in 24-hour format
 function formatTimeRangeHelper(startTime: string, endTime: string, language: Language): string {
@@ -764,24 +765,8 @@ export default function EventDetailsPage() {
               <h4 className="text-responsive-base font-semibold text-slate-300 mb-3">{t('pages.venueDetail.amenities')}</h4>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {eventData.social_hub.amenities.map((amenity: string, index: number) => {
-                  const amenityMap: Record<string, { icon: string; name: string }> = {
-                    // New amenities
-                    'parking': { icon: 'location', name: t('pages.venueDetail.amenityLabels.parking') },
-                    'nearMetro': { icon: 'map-pin', name: t('pages.venueDetail.amenityLabels.nearMetro') },
-                    'groupWatching': { icon: 'users', name: t('pages.venueDetail.amenityLabels.groupWatching') },
-                    'restrooms': { icon: 'user', name: t('pages.venueDetail.amenityLabels.restrooms') },
-                    'airConditioning': { icon: 'warning', name: t('pages.venueDetail.amenityLabels.airConditioning') },
-                    'wifi': { icon: 'globe', name: t('pages.venueDetail.amenityLabels.wifi') },
-                    'privateParking': { icon: 'location', name: t('pages.venueDetail.amenityLabels.privateParking') },
-                    'projector': { icon: 'play', name: t('pages.venueDetail.amenityLabels.projector') },
-                    'tvScreens': { icon: 'play', name: t('pages.venueDetail.amenityLabels.tvScreens') },
-                    'soundSystem': { icon: 'warning', name: t('pages.venueDetail.amenityLabels.soundSystem') },
-                    'outdoorSpace': { icon: 'location', name: t('pages.venueDetail.amenityLabels.outdoorSpace') },
-                    'library': { icon: 'book', name: t('pages.venueDetail.amenityLabels.library') }
-                  }
-                  
-                  const amenityData = amenityMap[amenity] || { icon: 'check' as const, name: amenity }
-                  
+                  const amenityData = getAmenityDisplayData(amenity, t)
+
                   return (
                     <div key={index} className="flex items-center gap-2 p-2 bg-slate-800/40 rounded-lg">
                       <Icon name={amenityData.icon as any} className="w-4 h-4 text-purple-400 flex-shrink-0" />
@@ -800,61 +785,12 @@ export default function EventDetailsPage() {
         <div className="card-spacious">
           <h2 className="text-responsive-xl font-semibold text-gradient mb-4">{t('pages.eventRequirements.title')}</h2>
           <div className="space-y-2">
-            {eventData.requirements.map((requirement: string, index: number) => {
-              // Map common requirement strings to translation keys
-              const getRequirementTranslation = (req: string) => {
-                const requirementMap: Record<string, string> = {
-                  // New requirements
-                  'generalRulesRequired': t('pages.eventRequirements.generalRulesRequired'),
-                  'smokingAllowedWithRestrictions': t('pages.eventRequirements.smokingAllowedWithRestrictions'),
-                  'smokingProhibited': t('pages.eventRequirements.smokingProhibited'),
-                  'alcoholDrugsProhibited': t('pages.eventRequirements.alcoholDrugsProhibited'),
-                  'intoxicatedNotAllowed': t('pages.eventRequirements.intoxicatedNotAllowed'),
-                  'publicEvent': t('pages.eventRequirements.publicEvent'),
-                  'menOnly': t('pages.eventRequirements.menOnly'),
-                  'womenOnly': t('pages.eventRequirements.womenOnly'),
-                  'familyOnly': t('pages.eventRequirements.familyOnly'),
-                  'minAge13': t('pages.eventRequirements.minAge13'),
-                  'minAge15': t('pages.eventRequirements.minAge15'),
-                  'minAge18': t('pages.eventRequirements.minAge18'),
-                  'allAges': t('pages.eventRequirements.allAges'),
-                  'menuOrderRequired': t('pages.eventRequirements.menuOrderRequired'),
-                  'reservationCodeRequired': t('pages.eventRequirements.reservationCodeRequired'),
-                  'arrive15MinEarly': t('pages.eventRequirements.arrive15MinEarly'),
-                  'noLateEntry': t('pages.eventRequirements.noLateEntry'),
-                  'capacityLimited': t('pages.eventRequirements.capacityLimited'),
-                  'cancellationPolicy': t('pages.eventRequirements.cancellationPolicy'),
-                  'gameManagementResponsibility': t('pages.eventRequirements.gameManagementResponsibility'),
-                  'noBettingOrCheating': t('pages.eventRequirements.noBettingOrCheating'),
-                  'photoVideoWithPermission': t('pages.eventRequirements.photoVideoWithPermission'),
-                  'silenceOrOrderRequired': t('pages.eventRequirements.silenceOrOrderRequired'),
-                  'organizerCancellationRights': t('pages.eventRequirements.organizerCancellationRights'),
-                  'guestBehaviorResponsibility': t('pages.eventRequirements.guestBehaviorResponsibility'),
-                  'additionalRulesInDescription': t('pages.eventRequirements.additionalRulesInDescription'),
-                  // Old requirements (for backward compatibility)
-                  'gamingSkills': t('pages.eventRequirements.gamingSkills'),
-                  'registrationRequired': t('pages.eventRequirements.registrationRequired'),
-                  'beginnerFriendly': t('pages.eventRequirements.beginnerFriendly'),
-                  'reservationRecommended': t('pages.eventRequirements.reservationRecommended'),
-                  'membershipRequired': t('pages.eventRequirements.membershipRequired'),
-                  'ageRestriction': t('pages.eventRequirements.ageRestriction'),
-                  'equipmentProvided': t('pages.eventRequirements.equipmentProvided'),
-                  'teamRegistration': t('pages.eventRequirements.teamRegistration'),
-                  'soloParticipation': t('pages.eventRequirements.soloParticipation'),
-                  'menuPurchaseRequired': t('pages.eventRequirements.menuPurchaseRequired'),
-                  'idRequired': t('pages.eventRequirements.idRequired')
-                }
-                
-                return requirementMap[req] || req
-              }
-              
-              return (
-                <div key={index} className="flex items-start gap-3 p-3 bg-slate-800/40 rounded-xl">
-                  <Icon name="check" className="w-5 h-5 text-green-400 flex-shrink-0 mt-0.5" />
-                  <span className="text-responsive-sm text-slate-300">{getRequirementTranslation(requirement)}</span>
-                </div>
-              )
-            })}
+            {eventData.requirements.map((requirement: string, index: number) => (
+              <div key={index} className="flex items-start gap-3 p-3 bg-slate-800/40 rounded-xl">
+                <Icon name="check" className="w-5 h-5 text-green-400 flex-shrink-0 mt-0.5" />
+                <span className="text-responsive-sm text-slate-300">{getRequirementLabel(requirement, t)}</span>
+              </div>
+            ))}
           </div>
         </div>
       )}

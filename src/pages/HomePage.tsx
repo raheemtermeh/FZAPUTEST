@@ -21,9 +21,7 @@ export default function HomePage() {
   const [showSearchResults, setShowSearchResults] = useState(false)
 
   const popularVenues = useMemo(() => {
-    return (state.socialHubs || [])
-      .filter(hub => hub.is_active !== false)
-      .slice(0, 8)
+    return (state.socialHubs || []).slice(0, 8)
   }, [state.socialHubs])
 
   // Default categories order as specified
