@@ -41,9 +41,10 @@ export default function SearchResults({ query, onClose }: SearchResultsProps) {
       )
     })
 
-    // Search venues by name and address (include deactivated — show Call Support on card)
+    // Search venues by name and address (only active venues)
     const filteredVenues = (state.socialHubs || []).filter(venue => {
       if (!venue) return false
+      if (venue.is_active === false) return false // Filter out inactive venues
       return (
         venue.name?.toLowerCase().includes(searchTerm) ||
         venue.address?.toLowerCase().includes(searchTerm)

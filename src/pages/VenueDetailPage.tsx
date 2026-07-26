@@ -17,7 +17,6 @@ import { toggleFavoriteWithBackend } from '../utils/favoriteUtils'
 import { handleImageErrorWithRetry, getDefaultVenueImage } from '../utils/imageRetry'
 import { normalizeImageUrl } from '../utils/capacitorImageUtils'
 import { filterEventsWithOpenTicketSales, isTicketSalesClosed, shouldShowEventAsCompleted, shouldShowEventAsCancelled, isEventSoldOut } from '../utils/eventStatusUpdater'
-import { getAmenityDisplayData } from '../utils/venueLabels'
 
 export default function VenueDetailPage() {
   const { id } = useParams()
@@ -307,8 +306,26 @@ export default function VenueDetailPage() {
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [showFullScreenPhoto])
 
-  // Map amenity keys to display data (uses i18n — all keys in amenityLabels)
-  const resolveAmenityDisplay = (amenityKey: string) => getAmenityDisplayData(amenityKey, t)
+  // Map amenity keys to display data
+  const getAmenityDisplayData = (amenityKey: string) => {
+    const amenityMap: Record<string, { icon: string; name: string }> = {
+      // New amenities
+      'parking': { icon: 'car', name: t('pages.venueDetail.amenityLabels.parking') },
+      'nearMetro': { icon: 'map-pin', name: t('pages.venueDetail.amenityLabels.nearMetro') },
+      'groupWatching': { icon: 'users', name: t('pages.venueDetail.amenityLabels.groupWatching') },
+      'restrooms': { icon: 'bath', name: t('pages.venueDetail.amenityLabels.restrooms') },
+      'airConditioning': { icon: 'snowflake', name: t('pages.venueDetail.amenityLabels.airConditioning') },
+      'wifi': { icon: 'wifi', name: t('pages.venueDetail.amenityLabels.wifi') },
+      'privateParking': { icon: 'car', name: t('pages.venueDetail.amenityLabels.privateParking') },
+      'projector': { icon: 'monitor', name: t('pages.venueDetail.amenityLabels.projector') },
+      'tvScreens': { icon: 'tv', name: t('pages.venueDetail.amenityLabels.tvScreens') },
+      'soundSystem': { icon: 'volume-2', name: t('pages.venueDetail.amenityLabels.soundSystem') },
+      'outdoorSpace': { icon: 'tree-pine', name: t('pages.venueDetail.amenityLabels.outdoorSpace') },
+      'library': { icon: 'book', name: t('pages.venueDetail.amenityLabels.library') }
+    }
+    
+    return amenityMap[amenityKey] || { icon: 'check', name: amenityKey }
+  }
 
   // Normalize amenities from backend (supports array, JSON string, or comma-separated string)
   const getNormalizedAmenities = (rawAmenities: any): string[] => {
@@ -339,7 +356,7 @@ export default function VenueDetailPage() {
   // Get real amenities from venue data in a consistent format
   const normalizedAmenityKeys = getNormalizedAmenities(hub?.amenities)
   const venueAmenities = normalizedAmenityKeys.map((amenityKey: string) => ({
-    ...resolveAmenityDisplay(amenityKey),
+    ...getAmenityDisplayData(amenityKey),
     available: true
   }))
 
@@ -383,10 +400,7 @@ export default function VenueDetailPage() {
     )
   }
 
-  const isVenueInactive = hub.is_active === false
-
   const handleToggleFavorite = async () => {
-    if (isVenueInactive) return
     // Check if user is authenticated
     if (!state.auth.user || !state.auth.isLoggedIn) {
       setShowSignInPopup(true)
@@ -486,24 +500,8 @@ export default function VenueDetailPage() {
 
   return (
     <div className="space-y-6 md:space-y-8">
-      {isVenueInactive && (
-        <div className="rounded-2xl border border-red-500/40 bg-red-500/10 p-4 text-center space-y-2">
-          <div className="inline-flex items-center gap-2 rounded-full bg-red-500/20 border border-red-500/40 px-3 py-1 text-red-300 text-sm font-semibold">
-            {t('pages.venueDetail.callSupport')}
-          </div>
-          <p className="text-sm text-red-200/90">{t('pages.venueDetail.venueDeactivatedMessage')}</p>
-          <button
-            type="button"
-            onClick={() => navigate('/support')}
-            className="btn-primary text-sm px-4 py-2"
-          >
-            {t('pages.venueDetail.callSupport')}
-          </button>
-        </div>
-      )}
-
       {/* Hero Section with Image Gallery */}
-      <div className={`relative rounded-2xl overflow-hidden ${isVenueInactive ? 'opacity-70 pointer-events-none' : ''}`}>
+      <div className="relative rounded-2xl overflow-hidden">
         <div 
           className="relative"
           onTouchStart={handleTouchStart}
@@ -625,7 +623,7 @@ export default function VenueDetailPage() {
 
 
       {/* Tabs */}
-      <div className={`card p-4 md:p-6 ${isVenueInactive ? 'opacity-70 pointer-events-none select-none' : ''}`}>
+      <div className="card p-4 md:p-6">
         <div className="mb-6 bg-slate-800/40 p-1 rounded-xl relative">
           {/* Scroll fade indicators */}
           <div className="absolute left-0 top-0 bottom-0 w-4 bg-gradient-to-r from-slate-800/40 to-transparent pointer-events-none z-10"></div>
