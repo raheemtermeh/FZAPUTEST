@@ -3,6 +3,7 @@ import { useLanguage } from '../contexts/LanguageContext'
 import { useApiActions } from '../state/apiStore'
 import Icon from './Icon'
 import type { SocialHub } from '../services/api'
+import { extractDigits, sanitizeDecimalInput, toEnglishNumbers } from '../utils/persianNumbers'
 
 interface VenueFormProps {
   venue?: SocialHub
@@ -49,9 +50,17 @@ export default function VenueForm({ venue, onSuccess, onCancel, isEditing = fals
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target
+    let sanitizedValue = value
+
+    if (name === 'postal_code') {
+      sanitizedValue = extractDigits(value)
+    } else if (name === 'latitude' || name === 'longitude') {
+      sanitizedValue = sanitizeDecimalInput(value)
+    }
+
     setFormData(prev => ({
       ...prev,
-      [name]: value
+      [name]: sanitizedValue
     }))
     // Clear error when user starts typing
     if (error) setError(null)
@@ -66,15 +75,15 @@ export default function VenueForm({ venue, onSuccess, onCancel, isEditing = fals
       setError('آدرس الزامی است')
       return false
     }
-    if (formData.latitude && isNaN(parseFloat(formData.latitude))) {
+    if (formData.latitude && isNaN(parseFloat(toEnglishNumbers(formData.latitude)))) {
       setError('عرض جغرافیایی باید عدد باشد')
       return false
     }
-    if (formData.longitude && isNaN(parseFloat(formData.longitude))) {
+    if (formData.longitude && isNaN(parseFloat(toEnglishNumbers(formData.longitude)))) {
       setError('طول جغرافیایی باید عدد باشد')
       return false
     }
-    if (formData.postal_code && isNaN(parseInt(formData.postal_code))) {
+    if (formData.postal_code && isNaN(parseInt(toEnglishNumbers(formData.postal_code), 10))) {
       setError('کد پستی باید عدد باشد')
       return false
     }
@@ -94,9 +103,9 @@ export default function VenueForm({ venue, onSuccess, onCancel, isEditing = fals
         name: formData.name.trim(),
         address: formData.address.trim(),
         description: formData.description.trim() || undefined,
-        latitude: formData.latitude ? parseFloat(formData.latitude) : undefined,
-        longitude: formData.longitude ? parseFloat(formData.longitude) : undefined,
-        postal_code: formData.postal_code ? parseInt(formData.postal_code) : undefined,
+        latitude: formData.latitude ? parseFloat(toEnglishNumbers(formData.latitude)) : undefined,
+        longitude: formData.longitude ? parseFloat(toEnglishNumbers(formData.longitude)) : undefined,
+        postal_code: formData.postal_code ? parseInt(toEnglishNumbers(formData.postal_code), 10) : undefined,
       }
 
       let result: SocialHub

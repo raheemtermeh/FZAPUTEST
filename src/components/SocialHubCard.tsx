@@ -1,12 +1,11 @@
 import { NavLink, useNavigate } from 'react-router-dom'
-import { useState, useMemo } from 'react'
+import { useState } from 'react'
 import { useStore } from '../state/apiStore'
 import { useLanguage } from '../contexts/LanguageContext'
-import { formatPersianNumber, formatNumber } from '../utils/persianNumbers'
+import { formatNumber } from '../utils/persianNumbers'
 import { toggleFavoriteWithBackend } from '../utils/favoriteUtils'
 import { handleImageErrorWithRetry, getDefaultVenueImage } from '../utils/imageRetry'
 import { normalizeImageUrl } from '../utils/capacitorImageUtils'
-import { isTicketSalesClosed, isEventSoldOut } from '../utils/eventStatusUpdater'
 import Icon from './Icon'
 import SignInPopup from './SignInPopup'
 import type { SocialHub } from '../services/api'
@@ -28,23 +27,6 @@ export default function SocialHubCard({ hub, variant = 'default' }: SocialHubCar
   }
   
   const isFavorite = state.favorites.includes(hub.id)
-
-  // Calculate count of events with tickets available (not ended, not sold out)
-  const eventsWithTicketsAvailable = useMemo(() => {
-    if (!state.events || !Array.isArray(state.events)) {
-      return 0
-    }
-    
-    return state.events.filter(event => {
-      // Check if event belongs to this venue
-      if (event.social_hub?.id !== hub.id) {
-        return false
-      }
-      
-      // Check if tickets are available (not sold out and ticket sales not closed)
-      return !isEventSoldOut(event) && !isTicketSalesClosed(event)
-    }).length
-  }, [state.events, hub.id])
 
   const handleToggleFavorite = async (e: React.MouseEvent) => {
     e.preventDefault()
@@ -120,10 +102,7 @@ export default function SocialHubCard({ hub, variant = 'default' }: SocialHubCar
               <span className="line-clamp-1">{hub.address}</span>
             </div>
 
-            <div className="flex items-center justify-between pt-1 border-t border-slate-700/50">
-              <span className="text-responsive-sm text-slate-300">
-                {formatNumber(eventsWithTicketsAvailable, language)} {t('common.events')}
-              </span>
+            <div className="flex items-center justify-end pt-1 border-t border-slate-700/50">
               <span className="text-responsive-sm text-green-400 font-medium">
                 {hub.owner.name}
               </span>
@@ -202,10 +181,7 @@ export default function SocialHubCard({ hub, variant = 'default' }: SocialHubCar
             {hub.description || 'No description available'}
           </p>
 
-          <div className="flex items-center justify-between">
-            <span className="text-responsive-sm text-slate-300">
-              {formatNumber(eventsWithTicketsAvailable, language)} {t('common.eventsAvailable')}
-            </span>
+          <div className="flex items-center justify-end">
             <div className="flex items-center gap-1 text-purple-400 text-sm font-medium">
               <span>{t('common.viewDetail')}</span>
               <Icon name="arrow-right" className="w-4 h-4" />
@@ -286,10 +262,7 @@ export default function SocialHubCard({ hub, variant = 'default' }: SocialHubCar
           {hub.description || 'No description available'}
         </p>
 
-        <div className="flex items-center justify-between">
-          <span className="text-responsive-sm text-slate-300">
-            {formatNumber(eventsWithTicketsAvailable, language)} {t('common.events')}
-          </span>
+        <div className="flex items-center justify-end">
           <div className="flex items-center gap-1 text-purple-400 text-sm font-medium">
             <span>{t('common.viewDetail')}</span>
             <Icon name="arrow-right" className="w-4 h-4" />

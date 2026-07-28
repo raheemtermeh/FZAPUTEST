@@ -10,7 +10,7 @@ import { useLanguage } from '../contexts/LanguageContext'
 import { formatNumber, formatCurrency, formatDate, formatTimeRange24 } from '../utils/persianNumbers'
 import { apiClient } from '../services/apiClient'
 import { apiService } from '../services/api'
-import { getCorrectEventStatus } from '../utils/eventStatusUpdater'
+import { getCorrectEventStatus, getReservationEffectiveStatus } from '../utils/eventStatusUpdater'
 import { normalizeImageUrl } from '../utils/capacitorImageUtils'
 
 // Helper function to format time range in 24-hour format
@@ -96,26 +96,12 @@ export default function ReservationsPage() {
   }, [state.auth.user, dispatch, location.pathname]) // Also refresh when location changes
 
   // Filter out pending reservations - they should not be shown
-  const nonPendingReservations = enrichedReservations.filter(r => r.status !== 'pending')
+  const nonPendingReservations = enrichedReservations.filter(
+    r => getReservationEffectiveStatus(r) !== 'pending'
+  )
   
   // Helper function to determine effective status for a reservation
-  // Reservations with completed events should be treated as completed
-  const getEffectiveStatus = (reservation: any): string => {
-    const event = reservation.event
-    if (event) {
-      const correctEventStatus = getCorrectEventStatus(event)
-      // If event is completed, treat reservation as completed regardless of reservation status
-      if (correctEventStatus === 'completed') {
-        return 'completed'
-      }
-      // If event is cancelled or deleted, treat reservation as cancelled
-      if (correctEventStatus === 'cancelled' || event.isDeleted) {
-        return 'cancelled'
-      }
-    }
-    // Otherwise use the reservation's actual status
-    return reservation.status
-  }
+  const getEffectiveStatus = (reservation: any): string => getReservationEffectiveStatus(reservation)
   
   // Filter reservations by status
   const filteredReservations = nonPendingReservations.filter(reservation => {

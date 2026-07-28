@@ -248,9 +248,29 @@ export const isEventCancelled = (event: Event): boolean => {
 }
 
 /**
+ * Derive the display/filter status for a reservation based on its linked event.
+ * Prevents stale "pending" labels on tickets for completed or cancelled events.
+ */
+export const getReservationEffectiveStatus = (
+  reservation: { status: string; event?: Event | null | { isDeleted?: boolean } }
+): string => {
+  const event = reservation.event as Event | null | undefined
+  if (event && typeof event === 'object' && 'event_status' in event) {
+    const correctEventStatus = getCorrectEventStatus(event)
+    if (correctEventStatus === 'completed') {
+      return 'completed'
+    }
+    if (correctEventStatus === 'cancelled' || (event as { isDeleted?: boolean }).isDeleted) {
+      return 'cancelled'
+    }
+  }
+  return reservation.status
+}
+
+/**
  * Resolve reservation.event whether the API returned an id string or a nested object.
  */
-const getReservationEventId = (reservation: any): string | undefined => {
+export const getReservationEventId = (reservation: any): string | undefined => {
   if (!reservation?.event) return undefined
   return typeof reservation.event === 'string' ? reservation.event : reservation.event?.id
 }

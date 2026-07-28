@@ -9,7 +9,7 @@ import ScrollToTop from '../components/ScrollToTop'
 import NumericKeypad from '../components/NumericKeypad'
 import { useLanguage } from '../contexts/LanguageContext'
 import { useNumericInput } from '../hooks/useNumericInput'
-import { toPersianNumbers } from '../utils/persianNumbers'
+import { extractDigits, toPersianNumbers } from '../utils/persianNumbers'
 import { getErrorMessage } from '../utils/errorTranslator'
 
 export default function LoginPage() {
@@ -54,7 +54,7 @@ export default function LoginPage() {
 
   // Format phone number to +98 format
   const formatPhoneNumber = (phoneNumber: string): string => {
-    const phone = phoneNumber.replace(/[^\d]/g, '')
+    const phone = extractDigits(phoneNumber)
     
     if (phone.startsWith('+98')) {
       return phone

@@ -153,7 +153,9 @@ class ApiClient {
     }
 
     const baseUrl = this.getUrl(endpoint)
-    const url = new URL(baseUrl)
+    const url = baseUrl.startsWith('http')
+      ? new URL(baseUrl)
+      : new URL(baseUrl, window.location.origin)
 
     if (params) {
       Object.entries(params).forEach(([key, value]) => {

@@ -8,6 +8,8 @@ import { formatEventDate } from './solarHijriCalendar'
 // Persian numerals mapping
 const persianDigits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
 const englishDigits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+// Arabic-Indic numerals (common on some mobile keyboards)
+const arabicIndicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 
 /**
  * Converts English digits to Persian digits
@@ -30,10 +32,55 @@ export function toPersianNumbers(text: string | number): string {
  * @returns String with English digits
  */
 export function toEnglishNumbers(text: string): string {
-  return text.replace(/[۰-۹]/g, (digit) => {
-    const index = persianDigits.indexOf(digit);
-    return index !== -1 ? englishDigits[index] : digit;
-  });
+  return text
+    .replace(/[۰-۹]/g, (digit) => {
+      const index = persianDigits.indexOf(digit);
+      return index !== -1 ? englishDigits[index] : digit;
+    })
+    .replace(/[٠-٩]/g, (digit) => {
+      const index = arabicIndicDigits.indexOf(digit);
+      return index !== -1 ? englishDigits[index] : digit;
+    });
+}
+
+/**
+ * Extracts English digits from user input (supports Persian/Arabic-Indic numerals).
+ */
+export function extractDigits(value: string, maxLength?: number): string {
+  const digits = toEnglishNumbers(value).replace(/\D/g, '');
+  return maxLength !== undefined ? digits.slice(0, maxLength) : digits;
+}
+
+/**
+ * Sanitizes decimal input (e.g. latitude/longitude) with Persian/Arabic numeral support.
+ */
+export function sanitizeDecimalInput(value: string): string {
+  const english = toEnglishNumbers(value);
+  let result = '';
+  let hasDot = false;
+
+  for (const char of english) {
+    if (char >= '0' && char <= '9') {
+      result += char;
+    } else if (char === '.' && !hasDot) {
+      hasDot = true;
+      result += char;
+    } else if (char === '-' && result.length === 0) {
+      result += char;
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Sanitizes numeric input that may include grouping separators (comma / Persian comma).
+ * Returns digits-only English string suitable for storage and API calls.
+ */
+export function sanitizeFormattedNumericInput(value: string, maxLength?: number): string {
+  const english = toEnglishNumbers(value).replace(/[,،]/g, '');
+  const digits = english.replace(/\D/g, '');
+  return maxLength !== undefined ? digits.slice(0, maxLength) : digits;
 }
 
 /**
@@ -519,11 +566,10 @@ export function parseFormattedNumber(value: string): number {
   if (!value || value === '') {
     return 0;
   }
-  
-  // Remove all commas and parse
-  const cleaned = value.replace(/,/g, '');
+
+  const cleaned = toEnglishNumbers(value).replace(/[,،]/g, '');
   const parsed = parseInt(cleaned, 10);
-  
+
   return isNaN(parsed) ? 0 : parsed;
 }
 

@@ -10,11 +10,13 @@ import MapComponent from '../components/MapComponent'
 import Icon from '../components/Icon'
 import BackButton from '../components/BackButton'
 import SignInPopup from '../components/SignInPopup'
+import ImageLightbox from '../components/ImageLightbox'
+import MenuImageViewer from '../components/MenuImageViewer'
 import { useLanguage } from '../contexts/LanguageContext'
 import { formatPersianNumber, formatPersianCurrency, formatNumber, formatCurrency } from '../utils/persianNumbers'
 import { formatSolarHijriDate } from '../utils/solarHijriCalendar'
 import { toggleFavoriteWithBackend } from '../utils/favoriteUtils'
-import { handleImageErrorWithRetry, getDefaultVenueImage } from '../utils/imageRetry'
+import { getDefaultVenueImage } from '../utils/imageRetry'
 import { normalizeImageUrl } from '../utils/capacitorImageUtils'
 import { filterEventsWithOpenTicketSales, isTicketSalesClosed, shouldShowEventAsCompleted, shouldShowEventAsCancelled, isEventSoldOut } from '../utils/eventStatusUpdater'
 
@@ -27,16 +29,13 @@ export default function VenueDetailPage() {
   const [showRatingModal, setShowRatingModal] = useState(false)
   const [showSignInPopup, setShowSignInPopup] = useState(false)
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
-  const [showFullScreenPhoto, setShowFullScreenPhoto] = useState(false)
-  const [fullScreenImageIndex, setFullScreenImageIndex] = useState(0)
-  const [photosSectionIndex, setPhotosSectionIndex] = useState(0)
+  const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null)
   const [venueData, setVenueData] = useState<any>(null)
   const [venueEvents, setVenueEvents] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
   const [touchStart, setTouchStart] = useState<{ x: number; y: number } | null>(null)
-  const [touchStartFullscreen, setTouchStartFullscreen] = useState<{ x: number; y: number } | null>(null)
   
   // Fetch venue data when component mounts
   useEffect(() => {
@@ -82,13 +81,6 @@ export default function VenueDetailPage() {
     // Only refetch when the venue id changes; depending on state.socialHubs
     // would re-run this batch request whenever the global hub list updates.
   }, [id, dispatch])
-  
-  // Reset photos section index when switching to photos tab
-  useEffect(() => {
-    if (activeTab === 'photos') {
-      setPhotosSectionIndex(0)
-    }
-  }, [activeTab])
   
   const hubFromStore = state.socialHubs.find(h => h.id === id)
   const baseHub = venueData || hubFromStore
@@ -141,27 +133,19 @@ export default function VenueDetailPage() {
   const menuImages: string[] = (hub?.menu_images && Array.isArray(hub.menu_images))
     ? hub.menu_images.filter((u: any) => typeof u === 'string' && u.trim().length > 0)
     : []
+  const normalizedMenuImages = menuImages.map((url) => normalizeImageUrl(url))
 
-  // Photo navigation functions
-  const openFullScreenPhoto = (index: number) => {
-    setFullScreenImageIndex(index)
-    setShowFullScreenPhoto(true)
+  const openLightbox = (images: string[], index: number) => {
+    setLightbox({ images, index })
   }
 
-  const closeFullScreenPhoto = () => {
-    setShowFullScreenPhoto(false)
-  }
+  const closeLightbox = () => setLightbox(null)
 
-  const navigateToPreviousPhoto = () => {
-    setFullScreenImageIndex(prev => 
-      prev === 0 ? venueImages.length - 1 : prev - 1
-    )
-  }
-
-  const navigateToNextPhoto = () => {
-    setFullScreenImageIndex(prev => 
-      prev === venueImages.length - 1 ? 0 : prev + 1
-    )
+  const handleVenueImageError = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const target = e.currentTarget
+    if (!target.src.includes('placeholder-venue')) {
+      target.src = getDefaultVenueImage(hub?.id)
+    }
   }
 
   // Touch swipe handlers for hero image
@@ -227,84 +211,6 @@ export default function VenueDetailPage() {
 
     setTouchStart(null)
   }
-
-  // Touch swipe handlers for fullscreen viewer
-  const handleTouchStartFullscreen = (e: React.TouchEvent) => {
-    if (venueImages.length <= 1) return
-    const touch = e.touches[0]
-    setTouchStartFullscreen({ x: touch.clientX, y: touch.clientY })
-  }
-
-  const handleTouchMoveFullscreen = (e: React.TouchEvent) => {
-    if (!touchStartFullscreen || venueImages.length <= 1) return
-    
-    const touch = e.touches[0]
-    const deltaX = Math.abs(touch.clientX - touchStartFullscreen.x)
-    const deltaY = Math.abs(touch.clientY - touchStartFullscreen.y)
-    
-    // Only prevent default if it's clearly a horizontal swipe
-    if (deltaX > deltaY && deltaX > 10) {
-      e.preventDefault()
-    }
-  }
-
-  const handleTouchEndFullscreen = (e: React.TouchEvent) => {
-    if (!touchStartFullscreen || venueImages.length <= 1) {
-      setTouchStartFullscreen(null)
-      return
-    }
-
-    const touch = e.changedTouches[0]
-    const deltaX = touch.clientX - touchStartFullscreen.x
-    const deltaY = touch.clientY - touchStartFullscreen.y
-    const minSwipeDistance = 50 // Minimum distance for a swipe
-    const maxVerticalDistance = 100 // Maximum vertical movement to consider it a horizontal swipe
-
-    // Check if it's a horizontal swipe (not vertical scroll)
-    if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaY) < maxVerticalDistance) {
-      if (Math.abs(deltaX) > minSwipeDistance) {
-        if (deltaX > 0) {
-          // Swipe right - previous photo (in RTL, this would be next)
-          if (isRTL) {
-            navigateToNextPhoto()
-          } else {
-            navigateToPreviousPhoto()
-          }
-        } else {
-          // Swipe left - next photo (in RTL, this would be previous)
-          if (isRTL) {
-            navigateToPreviousPhoto()
-          } else {
-            navigateToNextPhoto()
-          }
-        }
-      }
-    }
-
-    setTouchStartFullscreen(null)
-  }
-
-  // Keyboard navigation for full-screen photo viewer
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (!showFullScreenPhoto) return
-
-      switch (event.key) {
-        case 'Escape':
-          closeFullScreenPhoto()
-          break
-        case 'ArrowLeft':
-          navigateToPreviousPhoto()
-          break
-        case 'ArrowRight':
-          navigateToNextPhoto()
-          break
-      }
-    }
-
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [showFullScreenPhoto])
 
   // Map amenity keys to display data
   const getAmenityDisplayData = (amenityKey: string) => {
@@ -508,19 +414,29 @@ export default function VenueDetailPage() {
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
         >
-          <img 
-            src={normalizeImageUrl(venueImages[selectedImageIndex] || getDefaultVenueImage(hub?.id))} 
-            alt={hub.name} 
-            className="w-full h-48 sm:h-56 md:h-64 lg:h-80 object-cover select-none"
-            draggable={false}
-            onError={(e) => {
-              const target = e.currentTarget;
-              if (!target.src.includes('placeholder-venue')) {
-                target.src = getDefaultVenueImage(hub?.id);
-              }
-            }}
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent"/>
+          <button
+            type="button"
+            onClick={() => openLightbox(venueImages, selectedImageIndex)}
+            className="relative w-full block cursor-zoom-in group/hero"
+            aria-label={t('pages.venueDetail.photoGallery')}
+          >
+            <img 
+              src={normalizeImageUrl(venueImages[selectedImageIndex] || getDefaultVenueImage(hub?.id))} 
+              alt={hub.name} 
+              className="w-full h-48 sm:h-56 md:h-64 lg:h-80 object-cover select-none"
+              draggable={false}
+              onError={(e) => {
+                const target = e.currentTarget;
+                if (!target.src.includes('placeholder-venue')) {
+                  target.src = getDefaultVenueImage(hub?.id);
+                }
+              }}
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent pointer-events-none"/>
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-black/40 backdrop-blur-sm text-white grid place-items-center opacity-0 group-hover/hero:opacity-100 transition-opacity duration-200 pointer-events-none">
+              <Icon name="search" className="w-5 h-5" />
+            </div>
+          </button>
           
           {/* Top Section with Venue Info and Navigation */}
           <div className="absolute top-4 left-4 right-4">
@@ -855,24 +771,11 @@ export default function VenueDetailPage() {
           <div className="space-y-4">
             <h3 className="text-responsive-lg font-semibold">{t('pages.venueDetail.menuTitle')}</h3>
             {menuImages.length > 0 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                {menuImages.map((url, idx) => (
-                  <button
-                    key={`${url}-${idx}`}
-                    type="button"
-                    onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
-                    className="relative aspect-square rounded-lg overflow-hidden bg-slate-800/40 border border-slate-700/60 hover:border-purple-500/60 transition-colors"
-                    title={t('pages.venueDetail.openMenuImage')}
-                  >
-                    <img
-                      src={url}
-                      alt={`Menu ${idx + 1}`}
-                      className="w-full h-full object-cover"
-                      onError={(e) => handleImageErrorWithRetry(e as any, getDefaultVenueImage(hub?.id))}
-                    />
-                  </button>
-                ))}
-              </div>
+              <MenuImageViewer
+                images={menuImages}
+                onExpand={(index) => openLightbox(normalizedMenuImages, index)}
+                onImageError={handleVenueImageError}
+              />
             ) : (
               <div className="text-center py-8">
                 <div className="text-slate-400 mb-2">
@@ -911,7 +814,7 @@ export default function VenueDetailPage() {
                 {venueImages.map((imageUrl, index) => (
                   <button
                     key={index}
-                    onClick={() => openFullScreenPhoto(index)}
+                    onClick={() => openLightbox(venueImages, index)}
                     className="relative aspect-[4/3] rounded-lg overflow-hidden bg-slate-800/40 border border-slate-700/60 hover:border-purple-500/60 transition-all duration-200 hover:scale-105 group"
                   >
                     <img 
@@ -1109,56 +1012,14 @@ export default function VenueDetailPage() {
         redirectUrl={window.location.pathname + window.location.search}
       />
 
-      {/* Fullscreen Photo Viewer */}
-      {showFullScreenPhoto && (
-        <div 
-          className="fixed inset-0 z-[60] bg-black/90 flex items-center justify-center p-4" 
-          onClick={closeFullScreenPhoto}
-          onTouchStart={handleTouchStartFullscreen}
-          onTouchMove={handleTouchMoveFullscreen}
-          onTouchEnd={handleTouchEndFullscreen}
-        >
-          <button
-            aria-label="Close"
-            onClick={(e) => { e.stopPropagation(); closeFullScreenPhoto() }}
-            className={`absolute top-4 ${isRTL ? 'left-4' : 'right-4'} w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white grid place-items-center z-10`}
-          >
-            <Icon name="close" className="w-6 h-6" />
-          </button>
-          {venueImages.length > 1 && (
-            <>
-              <button
-                aria-label="Previous"
-                onClick={(e) => { e.stopPropagation(); navigateToPreviousPhoto() }}
-                className={`hidden md:grid absolute left-3 sm:left-6 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/10 hover:bg-white/20 text-white place-items-center z-10`}
-              >
-                <Icon name={isRTL ? 'arrow-left' : 'arrow-right'} className="w-6 h-6" />
-              </button>
-              <button
-                aria-label="Next"
-                onClick={(e) => { e.stopPropagation(); navigateToNextPhoto() }}
-                className={`hidden md:grid absolute right-3 sm:right-6 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/10 hover:bg-white/20 text-white place-items-center z-10`}
-              >
-                <Icon name={isRTL ? 'arrow-right' : 'arrow-left'} className="w-6 h-6" />
-              </button>
-            </>
-          )}
-          <img
-            src={normalizeImageUrl(venueImages[fullScreenImageIndex] || getDefaultVenueImage(hub?.id))}
-            alt={`Venue photo ${fullScreenImageIndex + 1}`}
-            onClick={(e) => e.stopPropagation()}
-            className="max-w-[95vw] max-h-[85vh] object-contain rounded-xl shadow-2xl select-none"
-            draggable={false}
-            data-original-src={venueImages[fullScreenImageIndex] || getDefaultVenueImage(hub?.id)}
-            onError={(e) => {
-              const target = e.currentTarget;
-              if (!target.src.includes('placeholder-venue')) {
-                target.src = getDefaultVenueImage(hub?.id);
-              }
-            }}
-          />
-        </div>
-      )}
+      <ImageLightbox
+        images={lightbox?.images ?? []}
+        initialIndex={lightbox?.index ?? 0}
+        isOpen={lightbox !== null}
+        onClose={closeLightbox}
+        altPrefix={t('pages.venueDetail.photoGallery')}
+        onImageError={handleVenueImageError}
+      />
 
     </div>
   )

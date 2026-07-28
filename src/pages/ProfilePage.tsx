@@ -8,12 +8,12 @@ import SocialHubCard from '../components/SocialHubCard'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import { useLanguage } from '../contexts/LanguageContext'
 import { authService } from '../services/authService'
-import { formatPersianCurrency, formatPersianNumber, formatNumber, formatCurrency } from '../utils/persianNumbers'
+import { formatPersianCurrency, formatPersianNumber, formatNumber, formatCurrency, extractDigits } from '../utils/persianNumbers'
 import { formatEventDate } from '../utils/solarHijriCalendar'
 import SolarHijriDatePicker from '../components/SolarHijriDatePicker'
 import { apiClient } from '../services/apiClient'
 import { apiService } from '../services/api'
-import { isTicketSalesClosed, shouldShowEventAsCompleted, shouldShowEventAsCancelled, getCorrectEventStatus, isEventCompleted, isEventCancelled } from '../utils/eventStatusUpdater'
+import { isTicketSalesClosed, shouldShowEventAsCompleted, shouldShowEventAsCancelled, getCorrectEventStatus, isEventCompleted, isEventCancelled, getReservationEffectiveStatus } from '../utils/eventStatusUpdater'
 import { getAvatarUrl } from '../utils/avatarUtils'
 import { normalizeImageUrl } from '../utils/capacitorImageUtils'
 
@@ -174,14 +174,13 @@ export default function ProfilePage() {
     
     // Special handling for national code - only allow digits and limit to 10 digits
     if (name === 'national_code') {
-      const digitsOnly = value.replace(/[^\d]/g, '').slice(0, 10)
+      const digitsOnly = extractDigits(value, 10)
       setFormData(prev => ({
         ...prev,
         [name]: digitsOnly
       }))
     } else if (name === 'iban') {
-      // Special handling for IBAN - only allow digits and limit to 24 digits
-      const digitsOnly = value.replace(/[^\d]/g, '').slice(0, 24)
+      const digitsOnly = extractDigits(value, 24)
       setFormData(prev => ({
         ...prev,
         [name]: digitsOnly
@@ -220,7 +219,7 @@ export default function ProfilePage() {
 
   const sendPhoneVerificationCode = async () => {
     // Require exactly 10 digits and construct +98 number
-    const digitsOnly = (newPhoneDigits || '').replace(/[^\d]/g, '')
+    const digitsOnly = extractDigits(newPhoneDigits || '')
     if (digitsOnly.length !== 10 || !digitsOnly.startsWith('9')) {
       dispatch({
         type: 'show_notification',
@@ -408,10 +407,18 @@ export default function ProfilePage() {
   }
 
   const user = state.auth.user
-  const pendingReservations = userReservations.filter(r => r.status === 'pending')
-  const confirmedReservations = userReservations.filter(r => r.status === 'confirmed')
-  const completedReservations = userReservations.filter(r => r.status === 'completed')
-  const cancelledReservations = userReservations.filter(r => r.status === 'cancelled')
+  const pendingReservations = userReservations.filter(
+    r => getReservationEffectiveStatus(r) === 'pending'
+  )
+  const confirmedReservations = userReservations.filter(
+    r => getReservationEffectiveStatus(r) === 'confirmed'
+  )
+  const completedReservations = userReservations.filter(
+    r => getReservationEffectiveStatus(r) === 'completed'
+  )
+  const cancelledReservations = userReservations.filter(
+    r => getReservationEffectiveStatus(r) === 'cancelled'
+  )
   
   // Convert cart items to pending reservations format
   const cartAsPendingReservations = cartItems.map(cartItem => ({
@@ -822,7 +829,7 @@ export default function ProfilePage() {
                             type="tel"
                             inputMode="numeric"
                             value={newPhoneDigits}
-                            onChange={(e) => setNewPhoneDigits(e.target.value.replace(/[^\d]/g, '').slice(0, 10))}
+                            onChange={(e) => setNewPhoneDigits(extractDigits(e.target.value, 10))}
                             className="flex-1 px-3 py-2 bg-slate-800/40 border border-slate-600 rounded-lg text-slate-100 focus:border-purple-500 focus:outline-none transition-colors"
                             placeholder="9123456789"
                           />
@@ -879,7 +886,7 @@ export default function ProfilePage() {
                         <input
                           type="text"
                           value={verificationCode}
-                          onChange={(e) => setVerificationCode(e.target.value.replace(/[^\d]/g, '').slice(0, 4))}
+                          onChange={(e) => setVerificationCode(extractDigits(e.target.value, 4))}
                           className="w-full px-3 py-2 bg-slate-800/40 border border-slate-600 rounded-lg text-slate-100 focus:border-purple-500 focus:outline-none transition-colors text-center text-lg tracking-widest"
                           placeholder="1234"
                           maxLength={4}
@@ -1059,7 +1066,7 @@ export default function ProfilePage() {
                   </div>
                   <div className="space-y-3">
                     {enrichedReservations
-                      .filter(r => r.status === 'confirmed')
+                      .filter(r => getReservationEffectiveStatus(r) === 'confirmed')
                       .map((reservation) => (
                         <div key={reservation.id} className="card p-3 sm:p-4 md:p-6 border-l-4 border-green-500">
                           <div className="flex flex-col sm:flex-row items-start gap-3 sm:gap-4">
@@ -1106,7 +1113,7 @@ export default function ProfilePage() {
               )}
 
               {/* Other Reservations (completed, cancelled) */}
-              {enrichedReservations.filter(r => !['pending', 'confirmed'].includes(r.status)).length > 0 && (
+              {enrichedReservations.filter(r => !['pending', 'confirmed'].includes(getReservationEffectiveStatus(r))).length > 0 && (
                 <div className="space-y-4">
                   <div className="flex items-center gap-2">
                     <Icon name="calendar" className="w-5 h-5 text-slate-400" />
@@ -1114,11 +1121,11 @@ export default function ProfilePage() {
                   </div>
                   <div className="space-y-3">
                     {enrichedReservations
-                      .filter(r => !['pending', 'confirmed'].includes(r.status))
+                      .filter(r => !['pending', 'confirmed'].includes(getReservationEffectiveStatus(r)))
                       .map((reservation) => {
                         // Determine the actual event status using centralized logic
                         const event = reservation.event
-                        let displayStatus = reservation.status
+                        let displayStatus = getReservationEffectiveStatus(reservation)
                         let statusClassName = ''
                         let statusText = ''
                         

@@ -4,6 +4,7 @@ import { useStore } from '../state/apiStore'
 import { useLanguage } from '../contexts/LanguageContext'
 import BackButton from '../components/BackButton'
 import { useState } from 'react'
+import { extractDigits } from '../utils/persianNumbers'
 
 export default function ReservationPage() {
   const { id } = useParams()
@@ -69,8 +70,13 @@ export default function ReservationPage() {
           <input value={name} onChange={e => setName(e.target.value)} className="w-full bg-slate-800 rounded px-3 py-2" />
         </label>
         <label className="space-y-1 block">Seats
-          <input type="number" min={1} max={5} value={seats}
-            onChange={e => setSeats(Number(e.target.value))}
+          <input type="text" inputMode="numeric" min={1} max={5} value={seats}
+            onChange={e => {
+              const parsed = parseInt(extractDigits(e.target.value), 10)
+              if (!isNaN(parsed)) {
+                setSeats(Math.min(5, Math.max(1, parsed)))
+              }
+            }}
             className="w-24 bg-slate-800 rounded px-3 py-2" />
         </label>
         <button disabled={!name}

@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../state/apiStore'
 import { useLanguage } from '../contexts/LanguageContext'
-import { formatCurrency, formatDate, formatNumberWithCommas, parseFormattedNumber, toPersianNumbers, toEnglishNumbers } from '../utils/persianNumbers'
+import { formatCurrency, formatDate, formatNumberWithCommas, parseFormattedNumber, toPersianNumbers, sanitizeFormattedNumericInput } from '../utils/persianNumbers'
+import { getErrorMessage } from '../utils/errorTranslator'
 import { apiClient } from '../services/apiClient'
 import { openPaymentGateway, getPaymentRequestMetadata } from '../utils/payment'
 import BackButton from '../components/BackButton'
@@ -17,6 +18,39 @@ interface Transaction {
   description?: string
   created_at: string
   updated_at: string
+}
+
+function getTransactionDescription(
+  transaction: Transaction,
+  t: (key: string) => string,
+  language: string
+): string {
+  const typeLabels: Record<Transaction['type'], string> = {
+    deposit: t('wallet.depositToWallet'),
+    withdraw: t('wallet.withdrawFromWallet'),
+    booking_payment: t('wallet.bookingPayment'),
+    refund: t('wallet.refund'),
+  }
+
+  let desc = transaction.description?.trim() || typeLabels[transaction.type] || transaction.type
+
+  if (transaction.type === 'refund') {
+    desc = desc.replace(/\s*\(رزرو\s+[^)]+\)/g, '').trim()
+    desc = desc.replace(/\s*\(Reservation\s+[^)]+\)/g, '').trim()
+  }
+
+  const normalizedDesc = desc.toLowerCase()
+  if (normalizedDesc.includes('deposit') || desc.includes('واریز')) {
+    desc = typeLabels.deposit
+  } else if (normalizedDesc.includes('withdraw') || desc.includes('برداشت')) {
+    desc = typeLabels.withdraw
+  } else if (normalizedDesc.includes('refund') || desc.includes('بازپرداخت') || desc.includes('استرداد')) {
+    desc = typeLabels.refund
+  } else if (normalizedDesc.includes('booking') || normalizedDesc.includes('payment') || desc.includes('رزرو') || desc.includes('پرداخت')) {
+    desc = typeLabels.booking_payment
+  }
+
+  return language === 'fa' ? toPersianNumbers(desc) : desc
 }
 
 export default function WalletPage() {
@@ -57,7 +91,7 @@ export default function WalletPage() {
       }
     } catch (err: any) {
       console.error('Error fetching transactions:', err)
-      setError(err.message || t('wallet.errorFetchingTransactions'))
+      setError(getErrorMessage(err, language))
     } finally {
       setIsLoadingTransactions(false)
     }
@@ -119,12 +153,13 @@ export default function WalletPage() {
         sessionStorage.setItem('walletDeposit', 'true')
         await openPaymentGateway(response.payment_url)
       } else {
-        setError(response.message || t('wallet.errorDepositing'))
+        setError(getErrorMessage(response.message || t('wallet.errorDepositing'), language))
         setIsLoading(false)
       }
     } catch (err: any) {
       console.error('Error depositing:', err)
-      setError(err.message || t('wallet.errorDepositing'))
+      setError(getErrorMessage(err, language))
+    } finally {
       setIsLoading(false)
     }
   }
@@ -181,7 +216,7 @@ export default function WalletPage() {
       }
     } catch (err: any) {
       console.error('Error withdrawing:', err)
-      setError(err.message || t('wallet.errorWithdrawing'))
+      setError(getErrorMessage(err, language))
     } finally {
       setIsLoading(false)
     }
@@ -291,15 +326,7 @@ export default function WalletPage() {
                   </div>
                   <div className="flex-1">
                     <div className="font-semibold text-responsive-sm">
-                      {(() => {
-                        let desc = transaction.description || transaction.type
-                        // Remove booking reference (رزرو ...) from refund descriptions
-                        if (transaction.type === 'refund' && desc) {
-                          desc = desc.replace(/\s*\(رزرو\s+[^)]+\)/g, '').trim()
-                          desc = desc.replace(/\s*\(Reservation\s+[^)]+\)/g, '').trim()
-                        }
-                        return language === 'fa' && desc ? toPersianNumbers(desc) : desc
-                      })()}
+                      {getTransactionDescription(transaction, t, language)}
                     </div>
                     <div className="text-responsive-xs text-slate-400 mt-1">
                       {formatDate(transaction.created_at, language, {
@@ -310,6 +337,11 @@ export default function WalletPage() {
                         minute: '2-digit'
                       })}
                     </div>
+                    {transaction.status === 'pending' && (
+                      <div className="text-responsive-xs text-yellow-400/80 mt-1">
+                        {t('wallet.pendingTransactionDesc')}
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="text-right">
@@ -374,13 +406,7 @@ export default function WalletPage() {
                   ? toPersianNumbers(formatNumberWithCommas(depositAmount))
                   : formatNumberWithCommas(depositAmount)) : ''}
                 onChange={(e) => {
-                  let rawValue = language === 'fa' 
-                    ? toEnglishNumbers(e.target.value)
-                    : e.target.value
-                  
-                  rawValue = rawValue.replace(/[^\d,]/g, '')
-                  const numericValue = rawValue.replace(/,/g, '')
-                  setDepositAmount(numericValue)
+                  setDepositAmount(sanitizeFormattedNumericInput(e.target.value))
                 }}
                 disabled={isLoading}
               />
@@ -489,13 +515,7 @@ export default function WalletPage() {
                   ? toPersianNumbers(formatNumberWithCommas(withdrawAmount))
                   : formatNumberWithCommas(withdrawAmount)) : ''}
                 onChange={(e) => {
-                  let rawValue = language === 'fa' 
-                    ? toEnglishNumbers(e.target.value)
-                    : e.target.value
-                  
-                  rawValue = rawValue.replace(/[^\d,]/g, '')
-                  const numericValue = rawValue.replace(/,/g, '')
-                  setWithdrawAmount(numericValue)
+                  setWithdrawAmount(sanitizeFormattedNumericInput(e.target.value))
                 }}
                 disabled={isLoading || !state.auth.user?.iban}
               />

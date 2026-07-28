@@ -4,7 +4,7 @@ import {
   type InputHTMLAttributes,
   type FocusEvent,
 } from 'react'
-import { toEnglishNumbers } from '../utils/persianNumbers'
+import { extractDigits } from '../utils/persianNumbers'
 import { isNativeApp } from '../utils/platform'
 
 type NumericInputVariant = 'phone' | 'otp'
@@ -20,7 +20,7 @@ interface UseNumericInputOptions {
 }
 
 function sanitizeNumericValue(raw: string, maxLength: number): string {
-  return toEnglishNumbers(raw).replace(/[^\d]/g, '').slice(0, maxLength)
+  return extractDigits(raw, maxLength)
 }
 
 export function useNumericInput({

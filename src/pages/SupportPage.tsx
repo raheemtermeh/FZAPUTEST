@@ -31,6 +31,18 @@ export default function SupportPage() {
   const [previewImages, setPreviewImages] = useState<string[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [ticketImages, setTicketImages] = useState<{ [ticketId: string]: string[] }>({})
+  const [showCancelTicketConfirm, setShowCancelTicketConfirm] = useState(false)
+  const [showCancelCommentConfirm, setShowCancelCommentConfirm] = useState(false)
+
+  const scrollToTop = () => {
+    window.scrollTo(0, 0)
+    document.documentElement.scrollTop = 0
+    document.body.scrollTop = 0
+    const mainElement = document.querySelector('main')
+    if (mainElement) {
+      mainElement.scrollTop = 0
+    }
+  }
 
   // Fetch tickets from API
   useEffect(() => {
@@ -165,6 +177,50 @@ export default function SupportPage() {
     })
   }
 
+  const hasTicketDraft = () => (
+    ticketTitle.getCurrentValue().trim().length > 0 ||
+    ticketDescription.getCurrentValue().trim().length > 0 ||
+    newTicket.category !== '' ||
+    uploadedFiles.length > 0
+  )
+
+  const resetCreateTicketForm = () => {
+    ticketTitle.setValue('')
+    ticketDescription.setValue('')
+    setNewTicket({ category: '', priority: 'medium' })
+    setUploadedFiles([])
+    setPreviewImages(prev => {
+      prev.forEach(url => URL.revokeObjectURL(url))
+      return []
+    })
+  }
+
+  const handleCancelCreateTicket = () => {
+    if (hasTicketDraft()) {
+      setShowCancelTicketConfirm(true)
+      return
+    }
+    setActiveTab('tickets')
+  }
+
+  const confirmCancelCreateTicket = () => {
+    resetCreateTicketForm()
+    setShowCancelTicketConfirm(false)
+    setActiveTab('tickets')
+  }
+
+  const handleCancelComment = () => {
+    if (!newCommentInput.getCurrentValue().trim()) {
+      return
+    }
+    setShowCancelCommentConfirm(true)
+  }
+
+  const confirmCancelComment = () => {
+    newCommentInput.setValue('')
+    setShowCancelCommentConfirm(false)
+  }
+
   const handleCreateTicket = async () => {
     // Check if user is logged in
     if (!state.auth.isLoggedIn || !state.auth.user) {
@@ -227,15 +283,9 @@ export default function SupportPage() {
       setTickets(prevTickets => [createdTicket, ...prevTickets])
       
       // Reset form and switch to tickets tab
-      ticketTitle.setValue('')
-      ticketDescription.setValue('')
-      setNewTicket({ category: '', priority: 'medium' })
-      setUploadedFiles([])
-      setPreviewImages(prev => {
-        prev.forEach(url => URL.revokeObjectURL(url))
-        return []
-      })
+      resetCreateTicketForm()
       setActiveTab('tickets')
+      scrollToTop()
     } catch (err) {
       console.error('Error creating ticket:', err)
       setError(err instanceof Error ? err.message : 'Failed to create ticket')
@@ -385,7 +435,13 @@ export default function SupportPage() {
                 <div>
                   <h3 className="text-responsive-sm font-semibold text-slate-200">{t('pages.support.liveChat')}</h3>
                   <p className="text-responsive-sm text-slate-400">{t('pages.support.liveChatAvailable')}</p>
-                  <button className="btn-primary text-responsive-xs mt-2">
+                  <button
+                    type="button"
+                    className="btn-primary text-responsive-xs mt-2"
+                    onClick={() => {
+                      window.location.href = 'tel:+989301255415'
+                    }}
+                  >
                     {t('pages.support.startChat')}
                   </button>
                 </div>
@@ -400,8 +456,10 @@ export default function SupportPage() {
               <button 
                 className="flex items-center gap-4 p-4 bg-slate-800/40 rounded-lg hover:bg-slate-700/40 transition-colors text-right"
                 onClick={() => {
-                  // TODO: Add link to About Us page
-                  console.log('About Us clicked')
+                  setActiveTab('contact')
+                  setTimeout(() => {
+                    document.getElementById('support-faq')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  }, 0)
                 }}
               >
                 <div className="w-12 h-12 bg-blue-500/20 rounded-full flex items-center justify-center">
@@ -416,8 +474,10 @@ export default function SupportPage() {
               <button 
                 className="flex items-center gap-4 p-4 bg-slate-800/40 rounded-lg hover:bg-slate-700/40 transition-colors text-right"
                 onClick={() => {
-                  // TODO: Add link to Terms and Conditions page
-                  console.log('Terms and Conditions clicked')
+                  setActiveTab('contact')
+                  setTimeout(() => {
+                    document.getElementById('support-faq')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  }, 0)
                 }}
               >
                 <div className="w-12 h-12 bg-orange-500/20 rounded-full flex items-center justify-center">
@@ -432,7 +492,7 @@ export default function SupportPage() {
           </div>
 
           {/* FAQ */}
-          <div className="glass-card p-6">
+          <div id="support-faq" className="glass-card p-6">
             <h2 className="text-responsive-lg font-semibold mb-4">{t('pages.support.faq')}</h2>
             <div className="space-y-3">
               <div className="p-4 bg-slate-800/40 rounded-lg">
@@ -767,7 +827,7 @@ export default function SupportPage() {
             <div className="flex flex-col sm:flex-row gap-3 pt-4">
               <button 
                 type="button"
-                onClick={() => setActiveTab('tickets')}
+                onClick={handleCancelCreateTicket}
                 className="btn-ghost flex-1 sm:flex-none sm:px-8 py-3"
               >
                 <span className="mr-2">❌</span>
@@ -927,7 +987,8 @@ export default function SupportPage() {
                       />
                       <div className="flex justify-end gap-2">
                         <button
-                          onClick={() => newCommentInput.setValue('')}
+                          type="button"
+                          onClick={handleCancelComment}
                           className="btn-ghost text-sm px-4 py-2"
                         >
                           {t('common.cancel')}
@@ -944,6 +1005,76 @@ export default function SupportPage() {
                   )}
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cancel Ticket Creation Confirmation */}
+      {showCancelTicketConfirm && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="glass-card p-6 max-w-sm w-full space-y-6 animate-scale-in">
+            <div className="text-center">
+              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-yellow-500/20 flex items-center justify-center">
+                <span className="text-3xl">⚠️</span>
+              </div>
+              <h3 className="text-lg font-bold text-white mb-2">
+                {t('pages.support.confirmCancelTicketTitle')}
+              </h3>
+              <p className="text-sm text-slate-400 leading-relaxed">
+                {t('pages.support.confirmCancelTicketMessage')}
+              </p>
+            </div>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setShowCancelTicketConfirm(false)}
+                className="btn-ghost flex-1"
+              >
+                {t('pages.support.keepEditing')}
+              </button>
+              <button
+                type="button"
+                onClick={confirmCancelCreateTicket}
+                className="btn-primary flex-1 bg-red-600 hover:bg-red-700 text-white"
+              >
+                {t('pages.support.discardTicket')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cancel Comment Confirmation */}
+      {showCancelCommentConfirm && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="glass-card p-6 max-w-sm w-full space-y-6 animate-scale-in">
+            <div className="text-center">
+              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-yellow-500/20 flex items-center justify-center">
+                <span className="text-3xl">⚠️</span>
+              </div>
+              <h3 className="text-lg font-bold text-white mb-2">
+                {t('pages.support.confirmCancelCommentTitle')}
+              </h3>
+              <p className="text-sm text-slate-400 leading-relaxed">
+                {t('pages.support.confirmCancelCommentMessage')}
+              </p>
+            </div>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setShowCancelCommentConfirm(false)}
+                className="btn-ghost flex-1"
+              >
+                {t('pages.support.keepEditing')}
+              </button>
+              <button
+                type="button"
+                onClick={confirmCancelComment}
+                className="btn-primary flex-1 bg-red-600 hover:bg-red-700 text-white"
+              >
+                {t('pages.support.discardComment')}
+              </button>
             </div>
           </div>
         </div>

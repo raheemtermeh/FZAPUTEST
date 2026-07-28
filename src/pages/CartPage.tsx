@@ -8,6 +8,7 @@ import { apiClient } from '../services/apiClient'
 import { getDefaultVenueImage } from '../utils/imageRetry'
 import { normalizeImageUrl } from '../utils/capacitorImageUtils'
 import { openPaymentGateway, getPaymentRequestMetadata } from '../utils/payment'
+import { getCorrectEventStatus } from '../utils/eventStatusUpdater'
 
 type CartPaymentMethod = 'wallet' | 'zarinpal'
 
@@ -34,7 +35,11 @@ export default function CartPage() {
   const [selectedCartItem, setSelectedCartItem] = useState<any>(null)
 
   const inProgressItems = cartItems.filter(item => item.status === 'in_progress')
-  const pendingItems = cartItems.filter(item => item.status === 'pending')
+  const pendingItems = cartItems.filter(item => {
+    if (item.status !== 'pending') return false
+    const eventStatus = getCorrectEventStatus(item.event)
+    return eventStatus !== 'completed' && eventStatus !== 'cancelled'
+  })
   
   // Calculate time remaining for cart items (10 minutes = 600 seconds)
   const CART_EXPIRY_TIME = 10 * 60 * 1000 // 10 minutes in milliseconds
